@@ -48,11 +48,10 @@ export const CKYC_OTP_MAX_RESENDS = 3;
 // (The name is kept because existing code refers to it.)
 export const CKYC_OTP_TTL_SECONDS = 60;
 
-// ---- CKYC authentication configuration ----
+// ---- CKYC auth queue configuration ----
 
 export type ModeConfiguration = {
   mode: AuthenticationMode;
-  // A mode is usable only if enabled here and returned by the backend for the current phase.
   enabled: boolean;
   // Leave out for a mode with no factors (OTP): the mode gets one node.
   // If present: one node per factor set to true, in the order AuthFactor declares them (DOB -> RELATION -> ...).
@@ -60,32 +59,31 @@ export type ModeConfiguration = {
   factors?: Partial<Record<AuthFactor, boolean>>;
   // false = no consent call: the node goes straight to validate ("Download Data"). Leave out for true.
   requiresTrigger?: boolean;
-  // true = send the initial request when this method starts (triggerConsent or validateConsent).
-  // false = wait for the user's selection or trigger action.
+  // true  = the node's first call (consent, or validate when requiresTrigger is false) goes out as soon as the
+  //         queue reaches this node.
+  // false = the node waits for the user (the "Trigger OTP" button).
   autoTrigger: boolean;
-  // Maximum failed trigger calls for this method. null = unlimited re-triggers.
-  // At the limit, a picked method stays failed; a non-picker method ends the flow and flags manual verification.
+  // Failed trigger calls allowed on one node before moving to the next node. null = unlimited (user re-triggers).
   maxTriggerAttempts: number | null;
-  // Maximum failed validate calls for this method. null = unlimited retries.
-  // At the limit the method is marked FAILED; no other method is started automatically.
+  // Failed validate calls allowed on one node. null = unlimited.
   maxValidateAttempts: number | null;
-  // Maximum successful OTP resends after the initial send. Wrong OTPs and failed resends do not count.
-  // Omit for non-OTP methods (no resend action).
+  // Resends ("Resend OTP") allowed on one node after its first send. Leave out for none / not applicable.
   maxResends?: number | null;
-  // true = offer this method and its enabled factors in the picker; send only after the user selects one.
-  // Omit for non-picker methods. To change a failed method, go Back to the enquiries and select again.
+  // true = offered in the method picker (radio buttons): nothing is sent until the user picks this mode and a
+  // factor, and a used-up node never falls back to the next one (the user goes Back to the enquiries and picks
+  // again). Leave out for the queue order, where the next node is sent by itself.
   selectable?: boolean;
 };
 
-// Shared factor defaults for Manual and Face authentication; override per mode to disable a factor.
 const ALL_FACTORS: Partial<Record<AuthFactor, boolean>> = {
   [AuthFactor.DOB]: true,
   [AuthFactor.RELATION]: true,
   [AuthFactor.BIRTHYEARPINCODE]: true,
 };
 
-// AUTO takes precedence over other applicable modes. Skip triggerConsent and call validateConsent directly.
-// Unlimited validation attempts allow retrying Download Data without selecting another method.
+// First in every phase. No consent call; validate is called at once. Unlimited validate attempts, so a failed
+// download is retried with "Download Data" and never falls back to another mode.
+/** Existing consent (AUTO): download CKYC data without triggering fresh consent. */
 const CONSENT_AVAILABLE_CONFIG: ModeConfiguration = {
   mode: AuthenticationMode.CONSENT_AVAILABLE,
   enabled: true,
@@ -95,14 +93,14 @@ const CONSENT_AVAILABLE_CONFIG: ModeConfiguration = {
   maxValidateAttempts: null,
 };
 
-// Per-phase allowlist and display order. Only enabled modes returned by the backend are available.
-// Keep AUTO first for direct validation; this order does not define an automatic fallback chain.
+// Per phase, the modes in fallback order. Only modes the backend returns AND enabled here are used.
+// A new mode = one more entry, placed where it belongs in the order.
 export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguration[]> = {
   [SearchAttemptedPhase.DIGITAL_VERIFICATION]: [
     CONSENT_AVAILABLE_CONFIG,
-    // Without AUTO, show the method picker even if only one option is available.
-    // Manual/Face: unlimited trigger retries, one failed validation ends the selected attempt.
-    // OTP: unlimited validation retries, with at most CKYC_OTP_MAX_RESENDS successful resends.
+    // Method picker: the user picks Manual / Face / OTP and a factor. A failed send is sent again with Re-trigger
+    // (no limit); a failed download ends the attempt (Back to the enquiries). A wrong OTP does not end it.
+    /** Manual (physical) authentication using a factor selected by the user. */
     {
       mode: AuthenticationMode.MANUAL,
       enabled: true,
@@ -112,6 +110,7 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
       maxTriggerAttempts: null,
       maxValidateAttempts: 1,
     },
+    /** Face authentication using a factor selected by the user. */
     {
       mode: AuthenticationMode.FACEAUTH,
       enabled: true,
@@ -121,6 +120,7 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
       maxTriggerAttempts: null,
       maxValidateAttempts: 1,
     },
+    /** Digital Verification OTP: trigger consent only after the user selects this method. */
     {
       mode: AuthenticationMode.OTP,
       enabled: true,
@@ -132,9 +132,8 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
     },
   ],
   [SearchAttemptedPhase.PROFILE_CREATION]: [
-    // AUTO is preferred; otherwise OTP starts automatically without opening the picker.
-    // One failed initial trigger ends the flow and flags manual verification; wrong OTPs remain retryable.
     CONSENT_AVAILABLE_CONFIG,
+    /** Profile Creation OTP: trigger consent automatically when this method is reached. */
     {
       mode: AuthenticationMode.OTP,
       enabled: true,
@@ -216,8 +215,10 @@ export const CKYC_ERROR_MESSAGES = {
   HISTORY_LOAD_FAILED: 'We could not load the CKYC enquiry history. Please try again.',
   AUTH_MODES_LOAD_FAILED: 'We could not load the authentication methods for this record. Please try again.',
   NO_AUTH_METHODS: 'No authentication method is available for this record.',
+  /** Builds the fallback trigger failure message using the authentication method label. */
   CONSENT_TRIGGER_FAILED: (label: string) => `${label} could not be sent. Please try again.`,
   CONSENT_VALIDATE_FAILED: 'We could not verify the consent. Please try again.',
+  /** Builds the fallback message when authentication methods have been exhausted. */
   AUTH_METHODS_EXHAUSTED: (label: string) => `${label} failed. No other authentication method is available.`,
   OTP_VERIFY_FAILED: 'The OTP could not be verified. Check the code and try again.',
   OTP_NO_RESENDS_LEFT: 'The OTP has expired and no resends are left. Go back to the enquiry to start again.',

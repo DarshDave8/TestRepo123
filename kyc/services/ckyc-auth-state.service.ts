@@ -440,7 +440,7 @@ export class CkycAuthStateService {
       this.authState.update((s) => ({ ...s, error: message }));
       return;
     }
-    this.endAuthFlow(node);
+    this.moveToNextNode(node);
   }
 
   // Returns false, so validate() can return it directly.
@@ -459,15 +459,31 @@ export class CkycAuthStateService {
     if (!this.hasAttemptsLeft(node.validateAttemptCount, node.maxValidateAttempts)) {
       this.updateNode(nodeId, { status: 'FAILED' });
       // Method picker: no fallback to another node. The user goes Back to the enquiries and picks again.
+      if (!node.selectable) this.moveToNextNode(node);
     }
     return false;
   }
 
-  /** A used-up node ends the flow (no fallback to another node): manual verification is flagged. */
-  private endAuthFlow(usedUp: ICkycAuthNodeConfig): void {
-    this._currentNodeIndex.set(null);
-    this.authState.update((s) => ({ ...s, error: CKYC_ERROR_MESSAGES.AUTH_METHODS_EXHAUSTED(usedUp.label) }));
-    this.ckycSharedStateService.setManualVerificationEnabled(true);
+  /**
+   * Moves past a used-up node. No node left -> manual verification. Otherwise the next node becomes current,
+   * and is sent right away when it is autoTrigger (else it waits for the user).
+   */
+  private moveToNextNode(usedUp: ICkycAuthNodeConfig): void {
+    const next = this._authNodes()[usedUp.order + 1];
+    if (!next) {
+      this._currentNodeIndex.set(null);
+      this.authState.update((s) => ({ ...s, error: CKYC_ERROR_MESSAGES.AUTH_METHODS_EXHAUSTED(usedUp.label) }));
+      this.ckycSharedStateService.setManualVerificationEnabled(true);
+      return;
+    }
+    this._currentNodeIndex.set(next.order);
+    if (next.mode !== usedUp.mode) {
+      // No "<mode> failed. Falling back to <mode>." of ours: the switch to the next mode shows no extra message.
+      this.otpState.update((s) => ({ ...s, generated: false, expiresAt: null, lastAttemptedAt: null, successMessage: null }));
+    }
+    if (next.autoTrigger) {
+      this.sendCurrentNode().subscribe();
+    }
   }
 
   private hasAttemptsLeft(used: number, max: number | null): boolean {

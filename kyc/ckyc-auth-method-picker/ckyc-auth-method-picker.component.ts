@@ -61,8 +61,37 @@ export class CkycAuthMethodPickerComponent {
   readonly backArrowIcon = backArrowIcon;
   readonly sendIcon = sendIcon;
 
-  // Groups the selectable nodes by mode, keeping the order in which each mode first appears in the queue
-  // (a Map keeps insertion order). Recomputes whenever selectableNodes() changes.
+  // groups: the cards of the picker, one MethodGroup per authentication mode.
+  //
+  // Input: authStore.selectableNodes(), a flat list with one node per mode + factor. The service builds it from
+  // AUTH_CONFIG for the current phase and the modes the backend returned; every node except CONSENT_AVAILABLE is
+  // selectable, so that mode never gets a card here.
+  //
+  // Steps:
+  // 1. Walk the nodes once and collect them in a Map keyed by mode. A Map keeps insertion order, so the cards come
+  //    out in the order each mode first appears in the list (AUTH_CONFIG order), and each card's nodes keep their
+  //    list order (the factor radios follow the same order).
+  // 2. Turn each Map entry into a MethodGroup:
+  //    - hasFactors: read from the first node. A mode's nodes either all have a subType (MANUAL, FACEAUTH) or it has
+  //      one node with subType null (OTP), so the first node speaks for the whole card.
+  //    - title: AUTH_MODE_TITLES[mode]; the `?? nodes[0].label` fallback only covers a mode missing from that map.
+  //    - hint: "1 factor · pick one" / "N factors · pick one" when there are factors, else "No factor to pick".
+  //    - note: AUTH_MODE_NOTES[mode] for a mode without factors (OTP), else null. With factors the card shows the
+  //      factor radios instead, so the note is never shown there.
+  //    - nodes: the mode's nodes as collected in step 1; the template renders one factor radio per node.
+  //
+  // Example (DV phase, backend returns all modes and factors):
+  //   nodes : MANUAL_DOB, MANUAL_RELATION, MANUAL_BIRTHYEARPINCODE, FACEAUTH_DOB, FACEAUTH_RELATION,
+  //           FACEAUTH_BIRTHYEARPINCODE, OTP
+  //   groups: [ { mode: MANUAL,   title: 'Manual authentication', hint: '3 factors · pick one', note: null, ... },
+  //             { mode: FACEAUTH, title: 'Face authentication',   hint: '3 factors · pick one', note: null, ... },
+  //             { mode: OTP,      title: 'OTP verification',      hint: 'No factor to pick',
+  //               note: 'The OTP goes to the registered mobile or email.', hasFactors: false, nodes: [OTP] } ]
+  //   If the backend leaves out a factor, that card simply has fewer factor radios and its hint count drops.
+  //
+  // It is a computed signal: it recomputes only when selectableNodes() changes (e.g. after the modes load or the
+  // auth state resets), not on every change detection. It does not read selectedMode/selectedNodeId, so picking a
+  // card or a factor does not rebuild the groups.
   readonly groups = computed<readonly MethodGroup[]>(() => {
     const byMode = new Map<AuthenticationMode, ICkycAuthNodeConfig[]>();
     for (const node of this.authStore.selectableNodes()) {

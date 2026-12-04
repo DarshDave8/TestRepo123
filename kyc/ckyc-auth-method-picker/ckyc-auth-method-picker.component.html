@@ -1,6 +1,7 @@
 <section class="ckyc-method-picker" aria-labelledby="ckyc-method-picker-title">
   <h3 class="ckyc-method-picker__title" id="ckyc-method-picker-title">Choose a method, then a factor</h3>
 
+  <!-- One card per method (MethodGroup from groups()), in queue order. The card is highlighted when it is the picked method. -->
   @for (group of groups(); track group.mode) {
     <div class="ckyc-method-picker__card" [class.ckyc-method-picker__card--selected]="group.mode === selectedMode()">
       <!-- Standalone radio buttons sharing one name (see the component): one method at a time. -->
@@ -31,11 +32,13 @@
           }
         </mat-radio-group>
       } @else if (group.note) {
+        <!-- Method without factors (e.g. OTP): a short note instead of factor radios. -->
         <p class="ckyc-method-picker__note">{{ group.note }}</p>
       }
     </div>
   }
 
+  <!-- Footer: the current pick, Back (leave the consent flow) and Trigger consent (send the pick to the service). -->
   <div class="ckyc-method-picker__footer">
     <p class="ckyc-method-picker__selected">
       @if (selectedNode(); as node) {

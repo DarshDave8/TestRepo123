@@ -83,6 +83,7 @@ const ALL_FACTORS: Partial<Record<AuthFactor, boolean>> = {
 
 // First in every phase. No consent call; validate is called at once. Unlimited validate attempts, so a failed
 // download is retried with "Download Data" and never falls back to another mode.
+/** Existing consent (AUTO): download CKYC data without triggering fresh consent. */
 const CONSENT_AVAILABLE_CONFIG: ModeConfiguration = {
   mode: AuthenticationMode.CONSENT_AVAILABLE,
   enabled: true,
@@ -99,6 +100,7 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
     CONSENT_AVAILABLE_CONFIG,
     // Method picker: the user picks Manual / Face / OTP and a factor. A failed send is sent again with Re-trigger
     // (no limit); a failed download ends the attempt (Back to the enquiries). A wrong OTP does not end it.
+    /** Manual (physical) authentication using a factor selected by the user. */
     {
       mode: AuthenticationMode.MANUAL,
       enabled: true,
@@ -108,6 +110,7 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
       maxTriggerAttempts: null,
       maxValidateAttempts: 1,
     },
+    /** Face authentication using a factor selected by the user. */
     {
       mode: AuthenticationMode.FACEAUTH,
       enabled: true,
@@ -117,6 +120,7 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
       maxTriggerAttempts: null,
       maxValidateAttempts: 1,
     },
+    /** Digital Verification OTP: trigger consent only after the user selects this method. */
     {
       mode: AuthenticationMode.OTP,
       enabled: true,
@@ -129,6 +133,7 @@ export const AUTH_CONFIG: Record<SearchAttemptedPhase, readonly ModeConfiguratio
   ],
   [SearchAttemptedPhase.PROFILE_CREATION]: [
     CONSENT_AVAILABLE_CONFIG,
+    /** Profile Creation OTP: trigger consent automatically when this method is reached. */
     {
       mode: AuthenticationMode.OTP,
       enabled: true,
@@ -210,8 +215,10 @@ export const CKYC_ERROR_MESSAGES = {
   HISTORY_LOAD_FAILED: 'We could not load the CKYC enquiry history. Please try again.',
   AUTH_MODES_LOAD_FAILED: 'We could not load the authentication methods for this record. Please try again.',
   NO_AUTH_METHODS: 'No authentication method is available for this record.',
+  /** Builds the fallback trigger failure message using the authentication method label. */
   CONSENT_TRIGGER_FAILED: (label: string) => `${label} could not be sent. Please try again.`,
   CONSENT_VALIDATE_FAILED: 'We could not verify the consent. Please try again.',
+  /** Builds the fallback message when authentication methods have been exhausted. */
   AUTH_METHODS_EXHAUSTED: (label: string) => `${label} failed. No other authentication method is available.`,
   OTP_VERIFY_FAILED: 'The OTP could not be verified. Check the code and try again.',
   OTP_NO_RESENDS_LEFT: 'The OTP has expired and no resends are left. Go back to the enquiry to start again.',

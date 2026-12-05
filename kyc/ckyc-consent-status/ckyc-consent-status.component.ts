@@ -53,7 +53,6 @@ const VERIFY_STATUS_TEXT: Record<CallStatus, string> = {
   styleUrl: './ckyc-consent-status.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-// Inputs: mode (which mode's rows to show) and downloadable. All data comes from CkycAuthStateService.authNodes().
 export class CkycConsentStatusComponent {
   private readonly authStore = inject(CkycAuthStateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -62,7 +61,6 @@ export class CkycConsentStatusComponent {
   // false for OTP: it is validated through the OTP form, not "Download Data".
   readonly downloadable = input(true);
 
-  // Unique id per table, used by aria-labelledby in the template (accessibility).
   readonly captionId = computed(() => `consent-status-caption-${this.mode()}`);
   // Heading of each mode's table (shared with the method picker); the stacked screens read as steps.
   readonly caption = computed(() => AUTH_MODE_TITLES[this.mode()]);
@@ -70,8 +68,6 @@ export class CkycConsentStatusComponent {
   private readonly awaitingNodeId = computed(() =>
     this.authStore.awaitingUserTrigger() ? (this.authStore.currentNode()?.id ?? null) : null,
   );
-  // Rows = this mode's nodes that were already sent (not PENDING) plus the one waiting for the user's Trigger.
-  // PENDING nodes that were never reached are hidden.
   readonly rows = computed(() =>
     this.authStore
       .authNodes()
@@ -104,12 +100,10 @@ export class CkycConsentStatusComponent {
     return node.validateSuccess ? 'SUCCESS' : 'FAILED';
   }
 
-  // Shows "Download Data" for a row: only on non-OTP tables and only when the service says the node can be validated.
   canDownload(node: ICkycAuthNodeConfig): boolean {
     return this.downloadable() && this.authStore.canValidate(node);
   }
 
-  // "Download Data" button: runs validate for the current node. Guarded again here against double clicks.
   downloadData(node: ICkycAuthNodeConfig): void {
     if (!this.canDownload(node) || this.isBusy()) return;
     this.authStore.validate().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
@@ -120,7 +114,6 @@ export class CkycConsentStatusComponent {
     return node.id === this.awaitingNodeId();
   }
 
-  // Trigger / Re-trigger button: asks the service to send the waiting node.
   triggerNode(node: ICkycAuthNodeConfig): void {
     if (!this.canTrigger(node) || this.isBusy()) return;
     this.authStore.triggerAwaitingNode().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();

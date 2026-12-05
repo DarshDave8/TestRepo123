@@ -5,7 +5,6 @@ import { CKYC_ERROR_TITLES, CkycErrorScope } from '../constants/ckyc-onboarding.
 import { CkycAuthStateService } from '../services/ckyc-auth-state.service';
 import { CkycFlowStateService } from '../services/ckyc-flow-state.service';
 
-// What the template shows: a title (from CKYC_ERROR_TITLES per scope) and the message.
 interface CkycActiveError {
   title: string;
   message: string;
@@ -39,13 +38,11 @@ export class CkycErrorAlertComponent {
   readonly errorIcon = errorIcon;
   readonly closeIcon = closeIcon;
 
-  // null = no error for this scope, so the template shows nothing.
   readonly activeError = computed<CkycActiveError | null>(() => {
     const message = this.messageFor(this.scope());
     return message ? { title: CKYC_ERROR_TITLES[this.scope()], message } : null;
   });
 
-  // Close (X) button: clears the error at its source signal, so every place reading it updates too.
   clearError(): void {
     switch (this.scope()) {
       case 'enquiry':
@@ -63,7 +60,6 @@ export class CkycErrorAlertComponent {
     }
   }
 
-  // Maps a scope to the signal that holds its error.
   private messageFor(scope: CkycErrorScope): string | null {
     switch (scope) {
       case 'enquiry':

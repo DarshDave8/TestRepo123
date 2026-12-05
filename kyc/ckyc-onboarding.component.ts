@@ -43,32 +43,23 @@ import { CkycAuthMethodPickerComponent } from './ckyc-auth-method-picker/ckyc-au
   styleUrl: './ckyc-onboarding.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-// CkycOnboardingComponent: the CKYC container screen. It has no logic of its own; it wires the services to the
-// child screens (search, enquiry list, method picker, OTP / face / non-OTP auth) and reports the result to its parent
-// through customerBasicDetailsFetch (SUCCESS with the customer details, or FAILURE).
-// Used in two places: Profile Creation (this screen owns the flow) and DV (inside CkycDvFlowComponent, which owns it).
 export class CkycOnboardingComponent implements OnInit {
   readonly flow = inject(CkycFlowStateService);
   readonly ckycAuthState = inject(CkycAuthStateService);
   private readonly destroyRef = inject(DestroyRef);
-  // Inputs from the parent: which phase (default Profile Creation) and the lead. Output: the fetch result.
   readonly searchAttemptedPhase = input<SearchAttemptedPhase>(SearchAttemptedPhase.PROFILE_CREATION);
   readonly leadId = input<string | null>();
   readonly customerBasicDetailsFetch = output<ICustomerBasicDetailsFetch>();
   readonly ckycSharedStateService = inject(CkycSharedStateService);
-  // Enums exposed so the template can compare against them (templates cannot read imports directly).
   phase = SearchAttemptedPhase;
   readonly authMode = AuthenticationMode;
   // 2. Combine your signals into a single computed signal
-  // true (the error text) when the enquiry list or the search failed.
   readonly hasAnyError = computed(() => {
     const enquiryListError = this.flow.historyError();
     const enquiryError = this.flow.enquiryError();
     return enquiryListError || enquiryError;
   });
   constructor() {
-    // effect: runs again whenever a signal it reads changes. Here: any search/list error -> tell the parent FAILURE.
-    // untracked(): the emit runs without adding more signal dependencies to the effect.
     effect(() => {
       const hasError = this.hasAnyError();
       if (hasError)
@@ -76,7 +67,6 @@ export class CkycOnboardingComponent implements OnInit {
           this.customerBasicDetailsFetch.emit({ status: ProviderFetchStatus.FAILURE });
         });
     });
-    // Manual verification switched on (no record / no usable auth) -> also report FAILURE to the parent.
     effect(() => {
       if (this.ckycSharedStateService.isManualVerificationEnabled()) {
         untracked(() => {
@@ -100,9 +90,6 @@ export class CkycOnboardingComponent implements OnInit {
       }
     });
   }
-  // Start of the screen: store phase and lead in the shared state (other services read them from there), forward every
-  // validated customer detail to the parent, and load the enquiry list.
-  // takeUntilDestroyed(destroyRef): the subscription ends automatically when this component is destroyed.
   ngOnInit(): void {
     this.ckycSharedStateService.setManualVerificationEnabled(false);
     this.ckycSharedStateService.setSearchAttemptedPhase(this.searchAttemptedPhase());

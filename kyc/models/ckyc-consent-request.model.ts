@@ -1,6 +1,4 @@
 // Transcribed from the user-provided consent request model screenshot (2026-10-29).
-// Request bodies sent by CkycOnboardingService for the auth and submit endpoints (modes, trigger, validate,
-// update enquiry, submit). Types only, no logic.
 import { AuthFactor, AuthenticationMode, SearchAttemptedPhase } from '../constants/ckyc-onboarding.constants';
 
 export interface IGetApplicableConsentTypesRequest {

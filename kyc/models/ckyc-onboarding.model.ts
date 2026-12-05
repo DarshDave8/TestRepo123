@@ -1,8 +1,6 @@
 // RECOVERED FROM IMAGE 10, 2026-10-29.
 // SOURCE GAPS: the photo does not show the whole original model.
 // Keep this as an archival transcription, not a complete production module.
-// Front-end types of the CKYC flow: state shapes kept in the services (auth node, auth / OTP state, active match,
-// flow steps, form values). Types only, no logic.
 import type { GENDER, ORIGIN_RELATION_BASED } from 'src/app/nri/profile-categorisation/constant/work-profile.constants';
 import type { ICkycEnquiryListResponseBody, ICkycSearchResult } from './ckyc-search-response.model';
 import {

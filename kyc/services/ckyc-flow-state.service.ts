@@ -27,27 +27,17 @@ import { ICustomerBasicDetails } from '../../model/customer-basic-details.model'
 import { CkycSharedStateService } from './ckyc-shared-state.service';
 import { ISubmitCkycRequest, IUpdateEnquiry, IUpdateEnquiryRequest } from '../models/ckyc-consent-request.model';
 
-// Type trick: "the type of the first parameter of CkycOnboardingService.enquireCkyc". Keeps enquire() in step with
-// the API service without importing its request type by name.
 type ServiceSearchRequest = Parameters<CkycOnboardingService['enquireCkyc']>[0];
 
 // App-wide since 9689250e removed the onboarding component's providers (the DV flow screen injects it too).
 // INFERRED: the real decorator was not photographed.
 @Injectable({ providedIn: 'root' })
-// CkycFlowStateService: owns the CKYC journey before and after authentication.
-// - search step: enquire() runs a CKYC search;
-// - enquiry list step: loadEnquiries() loads past searches and their matching records; setActiveMatch() remembers
-//   the record the user chose to authenticate;
-// - submit: ckycDvSubmit() / submitCkyc() send the final CKYC decision.
-// Authentication itself lives in CkycAuthStateService, which calls back into this service (activeMatchSelection,
-// emitValidatedDetails, returnToEnquiryReceived).
 export class CkycFlowStateService {
   private readonly ckycApi = inject(CkycOnboardingService);
   private readonly stepManager = new CkycStepManager();
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
 
   // navigation
-  // Which screen of the flow is shown ('search', 'enquiryReceived', ...). Change it only through goToStep().
   readonly step = this.stepManager.step;
   readonly selectedSearchOption = signal<CkycSearchOption | null>(CkycSearchOption.CKYC);
 
@@ -65,17 +55,14 @@ export class CkycFlowStateService {
   // Update-enquiry / submit errors, shown above Submit CKYC (they used to go to enquiryError, the search alert).
   readonly submitError = signal<string | null>(null);
 
-  // Event stream (not state): emits once per successful validate with the customer details from CKYC.
   private readonly validatedDetailsSubject = new Subject<ICustomerBasicDetails>();
   readonly validatedDetails$: Observable<ICustomerBasicDetails> = this.validatedDetailsSubject.asObservable();
 
-  // Search form values kept here so the form can be refilled when the user comes back to the search step.
   readonly savedOvds = signal<readonly CkycSavedOvd[]>([]);
   readonly searchValues = signal<CkycFieldValues>({});
   readonly relatedPersonValues = signal<CkycRelatedPersonName>({});
   readonly searchFileNames = signal<Readonly<Record<string, string>>>({});
 
-  // Event stream for search form actions (e.g. clear/reset); the search form listens on clearForm$.
   private clearFormSubject = new Subject<CkycSearchAction>();
   clearForm$ = this.clearFormSubject.asObservable();
 
@@ -106,8 +93,6 @@ export class CkycFlowStateService {
         eachEnquiry.enquiryRequest.searchOption === CkycSearchOption.OVD && (eachEnquiry.results?.length ?? 0) > 0,
     ),
   );
-  // displayedEnquiries grouped by search option (e.g. CKYC, OVD), so the list can show one section per option.
-  // Each item is wrapped as { transaction: enquiry } because the list template expects that shape.
   readonly enquiryGroups = computed<CkycEnquiryGroups>(() => {
     const grouped: CkycEnquiryGroups = {};
     for (const enquiry of this.displayedEnquiries()) {
@@ -137,8 +122,6 @@ export class CkycFlowStateService {
           updateEnquiryArray.push({
             enquiryId: eachEnquiry.enquiryId!,
             enquiryResponseId: eachEnquiry.enquiryResponseId!,
-            // We only get here when the "none of these records belong to the customer" box is checked, so this is false for
-            // every record: the backend marks all of them as not this customer.
             isEnquiryBelongsCustomer: !this.ckycSharedStateService.isCkycConsentChecked(),
           });
         }
@@ -164,8 +147,6 @@ export class CkycFlowStateService {
     );
   }
 
-  // Final CKYC submit. With a selected match it sends that match's ids (and the validated attemptId); without one it
-  // sends the first OVD search's enquiryId. Errors go to submitError; returns true only when the backend accepts.
   submitCkyc(): Observable<boolean> {
     this.submitError.set(null);
     const submitRequest: ISubmitCkycRequest = {
@@ -187,7 +168,6 @@ export class CkycFlowStateService {
     }
     return this.ckycApi.submit(submitRequest).pipe(
       map((res) => {
-        // Two levels of success: the HTTP response (res.success) and the submit result inside its body (res.body.success).
         if (res?.success && res.body?.success) return true;
         // Refused (top level or body): show why. A top-level refusal used to fail silently.
         this.submitError.set(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
@@ -201,10 +181,6 @@ export class CkycFlowStateService {
     );
   }
 
-  // Loads every CKYC search done for this lead (the enquiry list) into enquiries().
-  // Side effect in DV: when no search found any record there is nothing to authenticate, so it submits CKYC at once
-  // and sets isDefaultSubmitTriggerSuccessful, which the DV screen uses to finish the step.
-  // Subscribes itself (fire and forget); takeUntil(reset$) drops the response if the flow is reset meanwhile.
   loadEnquiries(): void {
     this.historyLoading.set(true);
     this.historyError.set(null);
@@ -212,7 +188,6 @@ export class CkycFlowStateService {
       searchAttemptedPhase: this.ckycSharedStateService.searchAttemptedPhase()!,
       leadId: this.ckycSharedStateService.leadId() ?? '',
     };
-    // Clear the old list first, so the screen never shows stale enquiries while the new ones load.
     this.enquiries.set([]);
     this.ckycApi
       .getEnquiries(request)
@@ -251,8 +226,6 @@ export class CkycFlowStateService {
       });
   }
 
-  // Runs one CKYC search. On success it always moves to the enquiry list step and reloads the list (the new search
-  // appears there). On no record it also shows "no record found" and enables manual verification.
   enquire(request: CkycSearchRequest): void {
     this.enquiryLoading.set(true);
     this.enquiryError.set(null);
@@ -286,15 +259,11 @@ export class CkycFlowStateService {
   // SOURCE GAP: screenshot 4 does not show the entire comment near lines 178-183.
   // The mobile dialog / mode-selection explanation is partially clipped.
 
-  // Builds a unique key for one record of one enquiry: "searchKey:enquiryId:ckycRefNo:index".
-  // Not called anywhere in this repo (the match card builds its own key, see CkycEnquiryDetailsComponent.matchKey).
   matchId(enquiry: ICkycEnquiryListResponseBody, matchIndex: number): string {
     const match = enquiry.results[matchIndex];
     return [enquiry.searchKey ?? '', match?.enquiryId ?? '', match?.ckycRefNo ?? '', matchIndex].join(':');
   }
 
-  // Sort key for displayedEnquiries: enquiryTimestamp, else lastUpdatedDate, as milliseconds; null when missing or
-  // not a valid date (Date.parse returns NaN).
   private getTimestamp(enquiry: ICkycEnquiryListResponseBody): number | null {
     const timestamp = enquiry.enquiryTimestamp || enquiry.lastUpdatedDate;
     if (!timestamp) return null;
@@ -302,11 +271,9 @@ export class CkycFlowStateService {
     return Number.isNaN(parsedTimestamp) ? null : parsedTimestamp;
   }
 
-  // Asks the search form to run an action (see clearForm$).
   triggerSearchAction(action: CkycSearchAction) {
     this.clearFormSubject.next(action);
   }
-  // Moves the flow to another screen.
   goToStep(stepName: CkycFlowStep): void {
     this.stepManager.goTo(stepName);
   }
@@ -329,7 +296,6 @@ export class CkycFlowStateService {
     };
     this.activeMatchSelection.set(selection);
   }
-  // Called by CkycAuthStateService after a successful validate; pushes the details to validatedDetails$ listeners.
   emitValidatedDetails(details: ICustomerBasicDetails): void {
     this.validatedDetailsSubject.next(details);
   }

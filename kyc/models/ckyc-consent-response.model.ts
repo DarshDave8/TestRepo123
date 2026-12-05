@@ -1,6 +1,4 @@
 // Transcribed from the user-provided consent response model screenshot (2026-10-29).
-// Response shapes of the auth and submit endpoints. Most wrap their body in the app's IResponse
-// (success flag + messages + body), which is why the services check res.success before reading res.body.
 import type { IResponse } from 'src/app/models/base-response.model';
 import type { AuthenticationMode } from '../constants/ckyc-onboarding.constants';
 import type { ICustomerBasicDetails } from '../../model/customer-basic-details.model';

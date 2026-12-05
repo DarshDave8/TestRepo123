@@ -19,7 +19,6 @@ export class CkycFaceAuthenticationComponent {
   readonly backArrowIcon = backArrowIcon;
   private readonly authStore = inject(CkycAuthStateService);
   readonly mode = AuthenticationMode.FACEAUTH;
-  // true when Face auth is the latest reached screen; only then Back is shown.
   readonly isActive = computed(() => this.authStore.activeScreenMode() === this.mode);
 
   // Back to the enquiry list; also stops consent calls still running for this match.

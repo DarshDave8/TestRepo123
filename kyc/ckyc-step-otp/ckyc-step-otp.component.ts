@@ -32,9 +32,6 @@ import { approveIcon, backArrowIcon, checkCircleIcon, envelopeIcon, faFieldError
   styleUrl: './ckyc-step-otp.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-// CkycStepOtpComponent: the OTP screen. The user sends the OTP (via the consent status table), picks the channel
-// (mobile / email) when both exist, types the 6-digit code and verifies. All calls go through CkycAuthStateService;
-// this component only keeps the form, the resend countdown and the "verify failed" flag.
 export class CkycStepOtpComponent {
   // OTP messages from the constants file (the backend's own verify message comes first, see the template)
   readonly errorMessages = CKYC_ERROR_MESSAGES;
@@ -60,7 +57,6 @@ export class CkycStepOtpComponent {
   readonly otpNode = computed(
     () => this.ckycAuthState.authNodes().find((node) => node.mode === AuthenticationMode.OTP) ?? null,
   );
-  // Only the latest reached screen is "active" (shows Back and errors); earlier screens stay visible read-only.
   readonly isActive = computed(() => this.ckycAuthState.activeScreenMode() === AuthenticationMode.OTP);
   // Every resend is used: Resend OTP is disabled. The current OTP can still be verified.
   readonly noResendsLeft = computed(() => {
@@ -71,7 +67,6 @@ export class CkycStepOtpComponent {
   readonly verifyFailed = signal(false);
   readonly otpControl = new FormControl('', {
     nonNullable: true,
-    // Exactly 6 digits, nothing else.
     validators: [Validators.required, Validators.pattern(/^[0-9]{6}$/)],
   });
   // Which OTP is being entered. With both channels it starts empty, so the user picks it: a preselected wrong
@@ -81,8 +76,6 @@ export class CkycStepOtpComponent {
   });
   private timerSubscription?: Subscription;
   constructor() {
-    // Restarts the countdown whenever otpState.expiresAt changes (a new OTP was sent). The remaining seconds are
-    // computed from expiresAt, so a screen opened later still shows the right time.
     effect(() => {
       const expiresAt = this.ckycAuthState.otpState().expiresAt;
       if (expiresAt) {
@@ -115,14 +108,10 @@ export class CkycStepOtpComponent {
   }
 
   // "Choose mobile or email" shows once the code is typed (or the group was left) without a channel.
-  // Called from the template on change detection; keep it cheap (it only reads form state).
   showChannelHint(): boolean {
     return this.radioControl.invalid && (this.otpControl.valid || this.radioControl.touched);
   }
 
-  // Verify button. Invalid form or a call already running -> mark fields touched (shows their errors) and stop.
-  // Otherwise validate the OTP: success clears and locks the field; failure sets verifyFailed so the template shows
-  // the error under the field.
   submit(): void {
     if (
       this.otpControl.invalid ||
@@ -136,12 +125,10 @@ export class CkycStepOtpComponent {
     this.isSubmitting.set(true);
     this.verifyFailed.set(false);
     this.ckycAuthState
-      // "?? undefined": the service expects undefined (not null) when no channel is set.
       .validate(this.otpControl.value, this.radioControl.value ?? undefined)
       .pipe(
         tap((success) => {
           if (success) {
-            // emitEvent false: change the value without firing valueChanges listeners.
             this.otpControl.reset('', { emitEvent: false });
             this.otpControl.disable({ emitEvent: false });
           } else {
@@ -157,8 +144,6 @@ export class CkycStepOtpComponent {
   goBack(): void {
     this.ckycAuthState.cancelConsentFlow();
   }
-  // Resend OTP link: asks the service to send the OTP again (counts against maxResends). On success the old code
-  // and the failed flag are cleared. The new expiresAt restarts the countdown through the effect above.
   resend(): void {
     // Not while a call is running: a second tap would send a second OTP and count two resends.
     if (this.isSubmitting() || this.noResendsLeft() || this.ckycAuthState.isBusy()) return;
@@ -172,13 +157,11 @@ export class CkycStepOtpComponent {
         }
       });
   }
-  // 75 -> "1:15": minutes, then seconds padded to two digits.
   formatDisplayTime(seconds: number): string {
     const minutes = Math.floor(seconds / 60);
     const remainingSeconds = seconds % 60;
     return `${minutes}:${remainingSeconds < 10 ? '0' : ''}${remainingSeconds}`;
   }
-  // Counts countdown down once per second until 0, then stops itself. Any older timer is stopped first.
   private startTimer(seconds: number): void {
     this.clearTimer();
     this.countdown.set(seconds);
@@ -196,7 +179,6 @@ export class CkycStepOtpComponent {
         }
       });
   }
-  // Stops the running countdown subscription, if any.
   private clearTimer(): void {
     if (this.timerSubscription) {
       this.timerSubscription.unsubscribe();

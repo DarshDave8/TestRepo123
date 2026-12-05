@@ -25,12 +25,15 @@ import { CkycErrorAlertComponent } from '../../ckyc-error-alert/ckyc-error-alert
   styleUrl: './ckyc-enquiry-details.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+// CkycEnquiryDetailsComponent: one record (match) card in the enquiry list, also reused on top of the auth screens.
+// Shows the record's details and photo (staff only), and its Authenticate button starts authentication for it.
 export class CkycEnquiryDetailsComponent implements OnInit {
   readonly approveIcon = approveIcon;
   readonly faLockIcon = faLockIcon;
   readonly userIcon = userIcon;
   // Phase and lead id are set by the onboarding component; the consent calls use the same values.
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
+  // Inputs: the enquiry, the record inside it, and the record's index in enquiry.results.
   readonly enquiry = input.required<ICkycEnquiryListResponseBody>();
   readonly match = input.required<ICkycSearchResult>();
   readonly matchIndex = input.required<number>();
@@ -41,7 +44,9 @@ export class CkycEnquiryDetailsComponent implements OnInit {
   isStaff = false;
   authService = inject(AuthService);
 
+  // <img> src for the record's photo, or null when there is none.
   readonly photoSource = computed(() => toCkycPhotoSrc(this.match().photo, this.match().photoExt));
+  // true while the auth modes load; blocks a second click on Authenticate.
   readonly isProcessing = signal<boolean>(false);
   // This card among all cards of the list: one record of one enquiry.
   private readonly matchKey = computed(() => `${this.match().enquiryId}_${this.matchIndex()}`);
@@ -52,6 +57,11 @@ export class CkycEnquiryDetailsComponent implements OnInit {
     this.isStaff = this.authService.userIdentity?.userType === UserType.STAFF;
   }
 
+  // Authenticate button. Flow:
+  // 1. remember this record as the active match (flow service);
+  // 2. load the auth modes and build the queue (auth service);
+  // 3. success and the queue started -> go to the 'auth' step (picker or first auth screen shows);
+  //    otherwise -> forget the match and show the error on this card.
   startAuthentication(): void {
     if (this.isProcessing()) return;
     const enquiryData = this.enquiry();
@@ -75,6 +85,7 @@ export class CkycEnquiryDetailsComponent implements OnInit {
       )
       .subscribe((isSuccess) => {
         // (loadApplicableModes catches its own errors and returns false.)
+        // startQueue() runs only when the modes loaded (&& stops at the first false).
         if (isSuccess && this.authStore.startQueue()) {
           this.flow.goToStep('auth');
         } else {

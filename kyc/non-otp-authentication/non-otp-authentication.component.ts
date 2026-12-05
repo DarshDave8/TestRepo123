@@ -20,6 +20,7 @@ export class NonOtpAuthenticationComponent {
   readonly backArrowIcon = backArrowIcon;
   private readonly authStore = inject(CkycAuthStateService);
   readonly mode = input<AuthenticationMode>(AuthenticationMode.MANUAL);
+  // true when this mode is the latest reached screen; only then Back is shown.
   readonly isActive = computed(() => this.authStore.activeScreenMode() === this.mode());
 
   // Back to the enquiry list; also stops consent calls still running for this match.

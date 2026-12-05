@@ -35,15 +35,15 @@ interface MethodGroup {
  * button inside it, so it would also take over the factor radio buttons of each card.
  *
  * How it works, end to end:
- * 1. Shown by ckyc-onboarding.component.html while `CkycAuthStateService.awaitingSelection()` is true, i.e. no node
- *    is picked yet (`currentNode()` is null) and at least one node is `selectable` (set from AUTH_CONFIG).
+ * 1. Shown by ckyc-onboarding.component.html while `CkycAuthStateService.awaitingSelection()` is true. The service
+ *    sets it when it builds the queue and the first node is `selectable` (from AUTH_CONFIG); no node is current then.
  * 2. No @Input/@Output: it reads `selectableNodes()` from the auth state service and writes back only through
  *    `triggerPickedNode()` and `cancelConsentFlow()`.
  * 3. `groups` turns the flat node list into one card (MethodGroup) per mode.
  * 4. Local UI state is two signals: `selectedMode` (which card) and `selectedNodeId` (which factor in that card).
  *    Both live only here and are lost when the picker closes; nothing reaches the service until Trigger consent.
- * 5. Trigger consent → `triggerPickedNode(id)`: the service stores the node as `currentNode`, which makes
- *    `awaitingSelection()` false, so the host removes this component, and the trigger consent call goes out.
+ * 5. Trigger consent → `triggerPickedNode(id)`: the service sets `awaitingSelection` to false (so the host removes
+ *    this component), makes the picked node current, and sends its consent call.
  * 6. Back → `cancelConsentFlow()`: the service resets auth state and returns the flow to the enquiry list.
  */
 @Component({
@@ -121,7 +121,7 @@ export class CkycAuthMethodPickerComponent {
   }
 
   // Trigger consent button. The button is disabled until a node is picked; the null check is a guard.
-  // The service ignores the call if it is busy or no longer awaiting a selection, and returns false.
+  // The service ignores the call (returns false) if the picker is no longer open or the node is not selectable.
   triggerConsent(): void {
     const node = this.selectedNode();
     if (node) this.authStore.triggerPickedNode(node.id);

@@ -36,6 +36,8 @@ interface CkycValidatedView {
   styleUrl: './ckyc-validated-card.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+// CkycValidatedCardComponent: presentational card shown in DV after a successful validate. Input only (details),
+// no calls; every shown value is a computed signal derived from it.
 export class CkycValidatedCardComponent {
   readonly checkCircleIcon = checkCircleIcon;
   private readonly authService = inject(AuthService);
@@ -46,6 +48,7 @@ export class CkycValidatedCardComponent {
   // Same rule as the match card: the CKYC photo is shown to staff only.
   protected readonly isStaff = this.authService.userIdentity?.userType === UserType.STAFF;
 
+  // Same object, typed as the narrower view interface so the template only uses the fields listed above.
   protected readonly view = computed<CkycValidatedView>(() => this.details());
   // "MR Ramesh Kumar": salutation and name parts, skipping empty ones.
   protected readonly fullName = computed(() => {
@@ -55,6 +58,7 @@ export class CkycValidatedCardComponent {
       .filter(Boolean)
       .join(' ');
   });
+  // Turns the gender code into its display label with GenderDesc (app constants); an unknown code is shown as it is.
   protected readonly gender = computed(() => {
     const gender = this.view().gender?.trim();
     return gender ? (GenderDesc[gender as GENDER] ?? gender) : '';

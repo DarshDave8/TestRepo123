@@ -27,6 +27,9 @@ import { CkycFlowStateService } from './ckyc-flow-state.service';
 import { CkycSharedStateService } from './ckyc-shared-state.service';
 import { OtpIdentifier } from '../models/ckyc-consent-request.model';
 
+// Starting values for the two state signals below. resetAuth() puts them back, so every new match starts clean.
+// authState: loading flag of the running call, the attemptId the backend gives for this auth attempt, and the
+// error shown on the auth screen. otpState: everything the OTP screen needs (sent?, expiry, contact flags, banner).
 const INITIAL_AUTH_STATE: AuthDomainState = { loading: false, attemptId: null, error: null };
 const INITIAL_OTP_STATE: OtpDomainState = {
   generated: false,
@@ -38,6 +41,17 @@ const INITIAL_OTP_STATE: OtpDomainState = {
 };
 
 @Injectable({ providedIn: 'root' })
+// CkycAuthStateService: owns the whole authentication step of CKYC for the selected match (enquiry result).
+// Big picture for a new developer:
+// 1. loadApplicableModes() asks the backend which auth modes (OTP, FACEAUTH, MANUAL, CONSENT_AVAILABLE) are allowed.
+// 2. buildLinearQueue() turns those modes + AUTH_CONFIG into a list of "nodes" (one node = one consent call,
+//    e.g. FACEAUTH_DOB). The list order is the fallback order.
+// 3. Either the first node is sent (startQueue), or, when the nodes are "selectable", the method picker opens and the
+//    user chooses one (triggerPickedNode).
+// 4. Each node goes trigger (consent call) -> validate (download data / OTP check). Failures count attempts; when a
+//    node is used up the queue moves to the next node, or (picker nodes) stops and the user goes Back.
+// 5. A successful validate hands the customer details to CkycFlowStateService (emitValidatedDetails).
+// Components only read the signals here and call the public methods; they never call the API themselves.
 export class CkycAuthStateService {
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
   private readonly ckycApi = inject(CkycOnboardingService);
@@ -48,6 +62,7 @@ export class CkycAuthStateService {
   // the service's own calls: takeUntilDestroyed would never fire, an app-wide service is never destroyed.
   private readonly cancelConsent$ = new Subject<void>();
 
+  // Public state read by the auth screens (loading spinner, error alert, OTP card).
   readonly authState = signal<AuthDomainState>(INITIAL_AUTH_STATE);
   readonly otpState = signal<OtpDomainState>(INITIAL_OTP_STATE);
 
@@ -61,6 +76,7 @@ export class CkycAuthStateService {
   readonly awaitingSelection = this._awaitingSelection.asReadonly();
   // The nodes the method picker offers, in queue order.
   readonly selectableNodes = computed(() => this._authNodes().filter((node) => node.selectable === true));
+  // The node the flow is working on now, looked up from _currentNodeIndex (null when the index is null).
   readonly currentNode = computed<ICkycAuthNodeConfig | null>(() => {
     const index = this._currentNodeIndex();
     return index === null ? null : (this._authNodes()[index] ?? null);
@@ -81,6 +97,8 @@ export class CkycAuthStateService {
   // Modes the flow has reached, in queue order. Each gets its screen, and earlier screens stay visible.
   readonly reachedModes = computed<readonly AuthenticationMode[]>(() => {
     const current = this._currentNodeIndex();
+    // A node counts as "reached" once it left PENDING (it was sent) or it is the current one. Set() removes duplicate
+    // modes, because one mode can have several factor nodes (FACEAUTH_DOB, FACEAUTH_RELATION, ...).
     const reached = this._authNodes().filter((node) => node.status !== 'PENDING' || node.order === current);
     return [...new Set(reached.map((node) => node.mode))];
   });
@@ -105,6 +123,7 @@ export class CkycAuthStateService {
     leadId: string | null,
     phase: SearchAttemptedPhase,
   ): Observable<boolean> {
+    // Start from a clean state: stops calls of an earlier match and clears its queue.
     this.resetAuth();
     this.authState.update((s) => ({ ...s, loading: true, error: null }));
     return this.ckycApi
@@ -119,6 +138,7 @@ export class CkycAuthStateService {
           if (!res?.success) {
             const error = ckycErrorMessage(res, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
             this.authState.update((s) => ({ ...s, error }));
+            // Backend refused: authentication cannot happen, so the user is allowed to verify the customer manually.
             this.ckycSharedStateService.setManualVerificationEnabled(true);
             return;
           }
@@ -127,9 +147,12 @@ export class CkycAuthStateService {
             hasMobileNumber: res.body?.hasMobileNumber,
             hasEmailAddress: res.body?.hasEmailAddress,
           }));
+          // applicableConsentTypes = the modes the backend allows. The queue keeps only those that AUTH_CONFIG also enables.
           this.buildLinearQueue(phase, res.body?.applicableConsentTypes || []);
+          // attemptId ties every later trigger / validate call to this auth attempt; the backend requires it.
           this.authState.update((s) => ({ ...s, attemptId: res.body.attemptId }));
         }),
+        // Callers only need to know if the modes loaded: true/false.
         map((res) => Boolean(res?.success)),
         catchError((err) => {
           const error = ckycErrorMessage(err, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
@@ -137,6 +160,7 @@ export class CkycAuthStateService {
           return of(false);
         }),
         finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
+        // Stop listening when resetAuth() runs (user went Back / screen closed).
         takeUntil(this.cancelConsent$),
       );
   }
@@ -148,6 +172,7 @@ export class CkycAuthStateService {
    * Method picker open: nothing is sent; the picker waits for the user (see triggerPickedNode).
    */
   startQueue(): boolean {
+    // Picker is open: nothing to send now, but the start itself worked, so return true.
     if (this._awaitingSelection()) return true;
     const first = this.currentNode();
     if (!first) {
@@ -170,6 +195,7 @@ export class CkycAuthStateService {
     const node = this.findNode(nodeId);
     if (!this._awaitingSelection() || node?.selectable !== true) return false;
     this._awaitingSelection.set(false);
+    // node.order is the node's index in _authNodes, so the picked node becomes currentNode().
     this._currentNodeIndex.set(node.order);
     this.authState.update((s) => ({ ...s, error: null }));
     this.sendCurrentNode().subscribe();
@@ -184,7 +210,9 @@ export class CkycAuthStateService {
   private sendCurrentNode(): Observable<boolean> {
     const node = this.currentNode();
     if (!node) return of(false);
+    // Normal node: consent call first. Only CONSENT_AVAILABLE has requiresTrigger false and goes straight to validate.
     if (node.requiresTrigger) return this.triggerConsent();
+    // defer: the code inside runs only when someone subscribes, so nothing is marked IN_PROGRESS for an unused Observable.
     return defer(() => {
       // IN_PROGRESS keeps isBusy true for the whole call: loadApplicableModes clears authState.loading while
       // this first validate is still running.
@@ -198,6 +226,7 @@ export class CkycAuthStateService {
   }
 
   /**
+   // (Read together with onTriggerSuccess / onTriggerFailure below: they decide what happens after the response.)
    * Sends the consent call for the current node.
    * - Success: the node waits for validation ("Download Data" / OTP entry).
    * - Failure: retried by the user while the node has trigger attempts left, otherwise the queue moves on
@@ -219,6 +248,8 @@ export class CkycAuthStateService {
     }).pipe(
       map((response) => {
         if (payload.consentType === AuthenticationMode.OTP) {
+          // OTP only: remember when the backend says it handled the send. Date.parse gives NaN for a bad/missing value,
+          // so Number.isFinite keeps null in that case.
           const timestamp = Date.parse(response?.body?.timeStamp ?? '');
           this.otpState.update((s) => ({ ...s, lastAttemptedAt: Number.isFinite(timestamp) ? timestamp : null }));
         }
@@ -231,6 +262,7 @@ export class CkycAuthStateService {
       }),
       catchError((error) => {
         if (payload.consentType === AuthenticationMode.OTP) {
+          // Same as above for an HTTP error: the backend body sits under error.error for an HttpErrorResponse.
           const timestamp = Date.parse(error?.error?.body?.timeStamp ?? '');
           this.otpState.update((s) => ({ ...s, lastAttemptedAt: Number.isFinite(timestamp) ? timestamp : null }));
         }
@@ -253,6 +285,7 @@ export class CkycAuthStateService {
   resendOtp(): Observable<boolean> {
     const node = this.currentNode();
     if (!node || node.status === 'IN_PROGRESS' || !this.hasAttemptsLeft(node.resendCount, node.maxResends)) return of(false);
+    // A resend is just another consent call for the same node; only a successful one increases resendCount.
     return this.triggerConsent().pipe(
       tap((sent) => {
         const current = this.findNode(node.id);
@@ -262,6 +295,7 @@ export class CkycAuthStateService {
   }
 
   // User-started send of a node that waits for the user ("Trigger OTP" / "Re-trigger OTP").
+  // Guard: only works while awaitingUserTrigger() is true (current node PENDING, or FAILED send with attempts left).
   triggerAwaitingNode(): Observable<boolean> {
     if (!this.awaitingUserTrigger()) return of(false);
     this.authState.update((s) => ({ ...s, error: null }));
@@ -286,6 +320,7 @@ export class CkycAuthStateService {
       attemptId: this.authState().attemptId!,
       consentType: node.mode,
       leadId: this.ckycSharedStateService.leadId(),
+      // Only the OTP screen passes an OTP; FACEAUTH / MANUAL / CONSENT_AVAILABLE send empty consentData.
       consentData: otp ? { otp, otpIdentifier } : {},
       searchAttemptedPhase: this.ckycSharedStateService.searchAttemptedPhase()!,
     };
@@ -301,12 +336,15 @@ export class CkycAuthStateService {
         // Keep the queue and screens as they are: the flow is done. The host resets when it leaves the page.
         this.updateNode(node.id, { validateSuccess: true, lastError: null });
         // Submit CKYC sends the validated attempt.
+        // Store the validated attemptId on the selected match: submitCkyc() in the flow service sends it later.
         this.flow.activeMatchSelection.update((selection) =>
           selection ? { ...selection, attemptId: response.body.attemptId } : selection,
         );
+        // Hands the downloaded customer details to whoever listens on flow.validatedDetails$ (the DV flow screen).
         this.flow.emitValidatedDetails(response.body);
         return true;
       }),
+      // HTTP error: same handling as a refused response; onValidateFailure returns false.
       catchError((error) => of(this.onValidateFailure(node.id, ckycErrorMessage(error, validateFallback)))),
       finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
       takeUntil(this.cancelConsent$),
@@ -338,6 +376,8 @@ export class CkycAuthStateService {
   }
 
   // Authenticate did not start for this match card: the card shows the auth error (see startFailedMatchKey).
+  // matchKey is '<enquiryId>_<matchIndex>', built by the match card (CkycEnquiryDetailsComponent); that card compares
+  // it with startFailedMatchKey to show the error only on itself.
   markStartFailed(matchKey: string): void {
     this._startFailedMatchKey.set(matchKey);
   }
@@ -357,9 +397,11 @@ export class CkycAuthStateService {
     for (const config of AUTH_CONFIG[phase]) {
       if (!config.enabled || !applicableModes.includes(config.mode)) continue;
       if (!config.factors) {
+        // nodes.length = the next index, stored as the node's "order" (its position in the queue).
         nodes.push(this.buildAuthNode(config, null, nodes.length));
         continue;
       }
+      // Walk factors in the enum's order (DOB, RELATION, BIRTHYEARPINCODE) and add a node for each factor turned on.
       for (const factor of Object.values(AuthFactor)) {
         if (config.factors[factor]) {
           nodes.push(this.buildAuthNode(config, factor, nodes.length));
@@ -373,6 +415,10 @@ export class CkycAuthStateService {
     this._currentNodeIndex.set(nodes.length > 0 && !openPicker ? 0 : null);
   }
 
+  // Creates one fresh node (status PENDING, all counters 0) from its AUTH_CONFIG entry.
+  // id: 'OTP' for a mode without factor, '<MODE>_<FACTOR>' (e.g. 'FACEAUTH_DOB') otherwise; ids are unique in a queue.
+  // label: the text shown in the consent status table, e.g. "Face Auth DOB" (from AUTH_MODE_LABELS / AUTH_FACTOR_LABELS).
+  // Optional config values get defaults here: requiresTrigger true, maxResends null, selectable false.
   private buildAuthNode(config: ModeConfiguration, subType: AuthFactor | null, order: number): ICkycAuthNodeConfig {
     return {
       id: subType ? `${config.mode}_${subType}` : config.mode,
@@ -396,6 +442,7 @@ export class CkycAuthStateService {
     };
   }
 
+  // Empties the queue and closes the picker; used by resetAuth().
   private clearQueue(): void {
     this._authNodes.set([]);
     this._currentNodeIndex.set(null);
@@ -404,6 +451,8 @@ export class CkycAuthStateService {
 
   // ---- Auth queue: progress ----
 
+  // Consent call accepted: node becomes SUCCESS (waiting for validate). For OTP it also starts the OTP timer
+  // (expiresAt = now + TTL) and keeps the backend messages to show in the "OTP sent" banner.
   private onTriggerSuccess(nodeId: string, messages?: string[]): void {
     const node = this.updateNode(nodeId, { status: 'SUCCESS', triggerSuccess: true, lastError: null });
     // Success after an error (failed send, re-trigger, resend, fallback): the earlier error no longer applies.
@@ -418,9 +467,15 @@ export class CkycAuthStateService {
     }
   }
 
+  // Consent call failed. Order of decisions:
+  // 1. mark the node FAILED and count the attempt;
+  // 2. attempts left -> stay on this node and show the error (user can Re-trigger);
+  // 3. no attempts left and picked from the picker -> stay, show the error (user goes Back);
+  // 4. otherwise -> move to the next node in the queue (fallback).
   private onTriggerFailure(nodeId: string, message: string): void {
     const previous = this.findNode(nodeId);
     if (!previous) return;
+    // The "!" is safe: the node was found just above, so updateNode returns it.
     const node = this.updateNode(nodeId, {
       status: 'FAILED',
       triggerSuccess: false,
@@ -444,6 +499,8 @@ export class CkycAuthStateService {
   }
 
   // Returns false, so validate() can return it directly.
+  // Validate failed: count the attempt and save the error. When the node's validate attempts are used up it becomes
+  // FAILED and (unless it was picked in the picker) the queue falls back to the next node.
   private onValidateFailure(nodeId: string, message: string): false {
     const previous = this.findNode(nodeId);
     if (!previous) return false;
@@ -469,6 +526,7 @@ export class CkycAuthStateService {
    * and is sent right away when it is autoTrigger (else it waits for the user).
    */
   private moveToNextNode(usedUp: ICkycAuthNodeConfig): void {
+    // order is the index, so order + 1 is the next node in the queue (undefined after the last one).
     const next = this._authNodes()[usedUp.order + 1];
     if (!next) {
       this._currentNodeIndex.set(null);
@@ -486,15 +544,18 @@ export class CkycAuthStateService {
     }
   }
 
+  // Shared attempt check for triggers, validates and resends. max null means "no limit".
   private hasAttemptsLeft(used: number, max: number | null): boolean {
     return max === null || used < max;
   }
 
+  // Reads the latest copy of a node; always use this after an await/response, never a node captured earlier.
   private findNode(nodeId: string): ICkycAuthNodeConfig | undefined {
     return this._authNodes().find((node) => node.id === nodeId);
   }
 
   // Returns the updated node (undefined if the queue was cleared meanwhile).
+  // Immutable update: copies the array and the changed node, so the signal sees a new value and the screens refresh.
   private updateNode(nodeId: string, patch: Partial<ICkycAuthNodeConfig>): ICkycAuthNodeConfig | undefined {
     this._authNodes.update((nodes) => nodes.map((node) => (node.id === nodeId ? { ...node, ...patch } : node)));
     return this.findNode(nodeId);

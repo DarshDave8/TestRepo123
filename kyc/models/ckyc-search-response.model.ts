@@ -1,4 +1,5 @@
 // Recovered from screenshot 147111 (right pane).
+// Response shapes of a CKYC search and the enquiry list: an enquiry (one search) holds results (matching records).
 import type { IResponse } from 'src/app/models/base-response.model';
 import type { GENDER } from 'src/app/nri/profile-categorisation/constant/work-profile.constants';
 import { CkycSearchRequest } from './ckyc-search-request.model';

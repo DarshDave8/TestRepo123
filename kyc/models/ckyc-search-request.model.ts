@@ -1,4 +1,6 @@
 // Recovered from screenshot 147111 (left pane).
+// Request bodies for a CKYC search and for the enquiry list. A search request's idList shape depends on its
+// searchOption (CKYC number, OVD documents, mobile, demographic, photo, ...).
 import type { GENDER, Relationship } from 'src/app/nri/profile-categorisation/constant/work-profile.constants';
 import { CkycSearchOption, CkycType, OvdType, SearchAttemptedPhase } from '../constants/ckyc-onboarding.constants';
 

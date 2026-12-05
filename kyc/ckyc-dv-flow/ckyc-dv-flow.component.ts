@@ -50,6 +50,11 @@ import { ICkycEnquiryListResponseBody } from '../models/ckyc-search-response.mod
   templateUrl: './ckyc-dv-flow.component.html',
   styleUrl: './ckyc-dv-flow.component.scss',
 })
+// CkycDvFlowComponent: the CKYC section of the DV (Digital Verification) screen. It owns the CKYC flow in DV:
+// - decides from the lead whether CKYC is shown at all (resolveCkycTrigger);
+// - hosts CkycOnboardingComponent, then swaps it for the validated card once a record is authenticated;
+// - owns the Submit CKYC button and its checkboxes, and tells the parent with finalSubmitted when CKYC is done;
+// - resets all CKYC services when it closes or is refreshed.
 export class CkycDvFlowComponent implements OnChanges {
   readonly infoIcon = infoIcon;
   readonly sendIcon = sendIcon;
@@ -59,6 +64,7 @@ export class CkycDvFlowComponent implements OnChanges {
   finalSubmitted = output<boolean>();
   isShowCkycFlow = signal<boolean>(false);
   readonly flowState = inject(CkycFlowStateService);
+  // Plain field (not a signal): set from isTriggerEnquiriesSuccess inside the effect below.
   isShowEnquiries = false;
   readonly sharedService = inject(CkycSharedStateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -73,6 +79,7 @@ export class CkycDvFlowComponent implements OnChanges {
   // Why Submit CKYC is disabled. Checked in flow order: until the enquiries have run there is nothing to
   // authenticate (this used to say "Authenticate a matching record to submit." even then, e.g. after a failed
   // Trigger Enquiries).
+  // The first matching rule wins, so the hint always describes the earliest missing step.
   readonly submitHint = computed(() => {
     if (!this.flowState.isTriggerEnquiriesSuccess()) return CKYC_SUBMIT_HINTS.ENQUIRIES_NOT_RUN;
     if (this.flowState.historyLoading()) return CKYC_SUBMIT_HINTS.ENQUIRIES_LOADING;
@@ -86,6 +93,10 @@ export class CkycDvFlowComponent implements OnChanges {
   readonly isSubmitting = signal(false);
 
   constructor() {
+    // Watches two flow-service flags:
+    // - isTriggerEnquiriesSuccess -> show the enquiries part;
+    // - isDefaultSubmitTriggerSuccessful -> CKYC was submitted automatically (no records found, see loadEnquiries),
+    //   so tell the parent the step is finished.
     effect(() => {
       if (this.flowState.isTriggerEnquiriesSuccess()) {
         // INFERRED: real line 50 (untracked) is hidden in the diff photo; lines 51-53 are visible.
@@ -109,6 +120,8 @@ export class CkycDvFlowComponent implements OnChanges {
     });
   }
 
+  // Called by Angular whenever an input changes. New lead -> decide again if CKYC applies. isEditable -> copy it to
+  // the flow service so child screens can read it.
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['leadDetails'] && changes['leadDetails'].currentValue) {
       this.resolveCkycTrigger();
@@ -118,6 +131,8 @@ export class CkycDvFlowComponent implements OnChanges {
     }
   }
 
+  // Stores the lead in the shared state and shows the CKYC section only when CKYC 2 was not attempted yet and the
+  // customer has no CKYC number already; otherwise the section stays hidden.
   resolveCkycTrigger() {
     if (this.leadDetails()) {
       this.sharedService.setLeadId(this.leadDetails()!.leadId);
@@ -137,6 +152,8 @@ export class CkycDvFlowComponent implements OnChanges {
     }
   }
 
+  // Output handler of CkycOnboardingComponent. SUCCESS with data -> keep the details (template shows the validated
+  // card) and reset the checkboxes so the user must confirm before submitting. FAILURE is ignored here.
   onCustomerBasicDetailsFetch(event: ICustomerBasicDetailsFetch): void {
     if (event.status === ProviderFetchStatus.SUCCESS && event.profileData) {
       this.validatedDetails.set(event.profileData);
@@ -160,6 +177,8 @@ export class CkycDvFlowComponent implements OnChanges {
     this.sharedService.setIsDvCkycSubmitEnabled(checked);
   }
 
+  // Submit CKYC button. isSubmitting blocks double clicks; ckycDvSubmit() decides between update-enquiry + submit or
+  // submit only. On success the parent is told via finalSubmitted. Errors are shown from flowState.submitError.
   onSubmit() {
     if (this.isSubmitting()) return;
     this.isSubmitting.set(true);
@@ -200,5 +219,6 @@ export class CkycDvFlowComponent implements OnChanges {
     // ...and a new key, so the template rebuilds the section.
     this.refreshKey.update((key) => key + 1);
   }
+  // Empty placeholder; not called anywhere in this repo.
   resolveEmptyEnquiryList() {}
 }

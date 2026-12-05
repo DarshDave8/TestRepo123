@@ -17,6 +17,7 @@ import { CkycSearchOption, OvdType, SearchAttemptedPhase } from '../constants/ck
 import { DocumentTypeEnum } from '../../ckyc-flow/ckyc-flow.constants';
 import { CkycGetDedupInfoDialogComponent } from '../../ckyc-flow/ckyc-get-dedup-info-dialog/ckyc-get-dedup-info-dialog.component';
 
+// One "label: value" pair in an enquiry panel header, e.g. { label: 'Mobile', value: '98xxxxxx10' }.
 interface CkycIdListSummaryItem {
   label: string;
   value: string;
@@ -37,6 +38,10 @@ interface CkycIdListSummaryItem {
   styleUrl: './ckyc-enquiry-list.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
+// CkycEnquiryListComponent: the enquiry list step. Shows every past CKYC search (flow.enquiryGroups /
+// displayedEnquiries) as an expansion panel with what was searched, when, and the matching records (each record is
+// a CkycEnquiryDetailsComponent card with its own Authenticate button). Staff also get a Dedup Check per enquiry.
+// Read-only screen: all data comes from CkycFlowStateService.
 export class CkycEnquiryListComponent implements OnInit {
   readonly flow = inject(CkycFlowStateService);
   readonly ckycSharedStateService = inject(CkycSharedStateService);
@@ -46,12 +51,16 @@ export class CkycEnquiryListComponent implements OnInit {
   CkycSearchOption = CkycSearchOption;
   private readonly dialog = inject(MatDialog);
 
+  // Staff users see extra actions (dedup check); decided once from the logged-in user.
   ngOnInit(): void {
     this.isStaff = this.authService.userIdentity?.userType === UserType.STAFF;
   }
+  // Panel title: the backend's searchKey for the enquiry.
   enquiryLabel(enquiry: ICkycEnquiryListResponseBody): string {
     return enquiry.searchKey;
   }
+  // Latest timestamp among the enquiry's records (enquiryTimestamp, else lastUpdatedDate), returned as the original
+  // string so the template can format it; null when no record has one.
   enquiryTimestamp(enquiry: ICkycEnquiryListResponseBody): string | null {
     let latest: string | null = null;
     for (const result of enquiry.results) {
@@ -64,6 +73,7 @@ export class CkycEnquiryListComponent implements OnInit {
 
   // Staff only: dedup check for one OVD / mobile enquiry (moved here from the enquiry details card).
   openDedupDialog(enquiryId: string | undefined, request: CkycSearchRequest) {
+    // Aadhaar number of the search, if it was an OVD search with an Aadhaar; the dialog then searches by it too.
     const uid = this.getUid(request);
     let enquiry: { enquiryId: string | undefined; idType?: DocumentTypeEnum; idNumber?: string } = {
       enquiryId: enquiryId,
@@ -73,9 +83,11 @@ export class CkycEnquiryListComponent implements OnInit {
     }
     this.dialog.open(CkycGetDedupInfoDialogComponent, {
       data: { ...enquiry },
+      // The user must close the dialog with its own button; clicking outside or Esc does nothing.
       disableClose: true,
     });
   }
+  // Only OVD searches carry documents; returns the Aadhaar (UID) number among them, else undefined.
   private getUid(request: CkycSearchRequest): string | undefined {
     if (request.searchOption !== CkycSearchOption.OVD) {
       return undefined;
@@ -85,6 +97,8 @@ export class CkycEnquiryListComponent implements OnInit {
 
   // What the enquiry was searched with, shown in the panel header as label / value pairs.
   buildSummary(request: CkycSearchRequest): CkycIdListSummaryItem[] {
+    // idList has a different shape per search option. The `'field' in idList` checks below tell TypeScript which shape
+    // it is (type narrowing) before reading its fields.
     const idList = request.idList;
 
     switch (request.searchOption) {
@@ -134,11 +148,13 @@ export class CkycEnquiryListComponent implements OnInit {
     return [];
   }
 
+  // Adds a "Related person" row only when at least one name part exists.
   private relatedPersonItems(firstName?: string, middleName?: string, lastName?: string): CkycIdListSummaryItem[] {
     const name = [firstName, middleName, lastName].filter(Boolean).join(' ');
     return name ? [{ label: 'Related person', value: name }] : [];
   }
 
+  // Display name for a document type. Record<OvdType, string> forces an entry for every enum value at compile time.
   private ovdLabel(type: OvdType): string {
     const labels: Record<OvdType, string> = {
       [OvdType.UID]: 'Aadhaar',

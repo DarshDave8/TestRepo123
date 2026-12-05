@@ -3,6 +3,8 @@
 // These are the enum members explicitly visible in that photograph.
 import { GENDER, GenderDesc, ORIGIN_RELATION_BASED } from 'src/app/nri/profile-categorisation/constant/work-profile.constants';
 
+// Where CKYC runs: during Profile Creation or during DV (Digital Verification). Decides the AUTH_CONFIG list and is
+// sent with every CKYC call.
 export enum SearchAttemptedPhase {
   PROFILE_CREATION = 'PROFILE_CREATION',
   DIGITAL_VERIFICATION = 'DIGITAL_VERIFICATION',
@@ -10,6 +12,7 @@ export enum SearchAttemptedPhase {
 export enum CkycType {
   INDIVIDUAL = 'INDIVIDUAL',
 }
+// How a CKYC search was made (by CKYC number, documents (OVD), photo, alias (VC), demographic data, or mobile).
 export enum CkycSearchOption {
   CKYC = 'CKYC',
   OVD = 'OVD',
@@ -18,6 +21,7 @@ export enum CkycSearchOption {
   DEMOGRAPHIC = 'DEMOGRAPHIC',
   MOBILE = 'MOBILE',
 }
+// Officially valid document types for an OVD search. UID = Aadhaar.
 export enum OvdType {
   UID = 'UID',
   DRIVING_LICENCE = 'DRIVING_LICENCE',
@@ -30,6 +34,8 @@ export enum CkycStatus {
   ACTIVE = 'ACTIVE',
   INACTIVE = 'INACTIVE',
 }
+// Auth modes. Note: the enum key and the backend value differ for two of them (MANUAL = 'PHYSICAL',
+// CONSENT_AVAILABLE = 'AUTO'); always use the enum, never the string.
 export enum AuthenticationMode {
   OTP = 'OTP',
   MANUAL = 'PHYSICAL',
@@ -37,6 +43,7 @@ export enum AuthenticationMode {
   // Consent already given for this record: no consent call, validate consent downloads the data directly.
   CONSENT_AVAILABLE = 'AUTO',
 }
+// The detail a Manual / Face auth checks against. The order here is the order of the factor nodes in the queue.
 export enum AuthFactor {
   DOB = 'DOB',
   RELATION = 'RELATION',
@@ -180,6 +187,7 @@ export const AUTH_MODE_NOTES: Partial<Record<AuthenticationMode, string>> = {
 
 export const CKYC_CONSENT_TEXT = 'Placeholder CKYC consent text. The final approved consent declaration will replace this configuration without changing the flow.';
 
+// Select options built from the app's GENDER enum: [{ value, label }].
 export const CKYC_GENDER_OPTIONS = Object.values(GENDER).map((value) => ({
   value,
   label: GenderDesc[value],

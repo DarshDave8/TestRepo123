@@ -171,25 +171,8 @@
     text-align: center;
   }
 
-  &__notice {
-    display: flex;
-    align-items: flex-start;
-    gap: t.$space-2;
-    padding: t.$space-2 t.$space-3;
-    border: 1px solid t.$border;
-    border-radius: t.$radius-sm;
-    background: t.$surface-muted;
-    color: t.$text;
-    font-size: t.$font-sm;
-  }
-
-  &__notice-icon {
-    margin-top: 0.125rem;
-  }
-
-  // Error look of a chip (expired, attempts used up) and of a notice. After both base rules.
-  &__chip--expired,
-  &__notice--warning {
+  // Error look of a chip (expired, attempts used up). After the base rule.
+  &__chip--expired {
     border-color: t.$error-bg;
     background: t.$error-bg;
     color: t.$error-text;

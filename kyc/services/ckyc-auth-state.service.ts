@@ -15,7 +15,7 @@ import {
   ModeConfiguration,
   SearchAttemptedPhase,
 } from '../constants/ckyc-onboarding.constants';
-import { ckycErrorMessage } from '../utils/ckyc-error.util';
+import { backendErrorMessage, ckycErrorMessage } from '../utils/ckyc-error.util';
 import { SnackbarService } from 'src/app/shared/service/snackbar.service';
 import {
   AuthDomainState,
@@ -57,7 +57,8 @@ export class CkycAuthStateService {
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
   private readonly ckycApi = inject(CkycOnboardingService);
   private readonly flow = inject(CkycFlowStateService);
-  // Every auth error is shown in the app snackbar (backend message first, CKYC_ERROR_MESSAGES when it sent none).
+  // Every auth error is shown in the app snackbar (backend message first, CKYC_ERROR_MESSAGES when it sent none);
+  // the backend's message on a successful call is shown with snackbar.info.
   private readonly snackbar = inject(SnackbarService);
 
   // Fired by resetAuth(): stops every running modes / consent / validate call, including the follow-up calls the
@@ -140,6 +141,7 @@ export class CkycAuthStateService {
             this.ckycSharedStateService.setManualVerificationEnabled(true);
             return;
           }
+          this.showInfo(res);
           this.otpState.update((s) => ({
             ...s,
             hasMobileNumber: res.body?.hasMobileNumber,
@@ -253,6 +255,7 @@ export class CkycAuthStateService {
           this.onTriggerFailure(node.id, ckycErrorMessage(response, CKYC_ERROR_MESSAGES.CONSENT_TRIGGER_FAILED(node.label)));
           return false;
         }
+        this.showInfo(response);
         this.onTriggerSuccess(node.id, response.messages);
         return true;
       }),
@@ -328,6 +331,7 @@ export class CkycAuthStateService {
         if (!response?.success) {
           return this.onValidateFailure(node.id, ckycErrorMessage(response, validateFallback));
         }
+        this.showInfo(response);
         // Keep the queue and screens as they are: the flow is done. The host resets when it leaves the page.
         this.updateNode(node.id, { validateSuccess: true, lastError: null });
         // Submit CKYC sends the validated attempt: store its attemptId on the selected match (submitCkyc() in the flow service).
@@ -524,6 +528,12 @@ export class CkycAuthStateService {
     if (next.autoTrigger) {
       this.sendCurrentNode().subscribe();
     }
+  }
+
+  // Backend message of a successful call, when it sends one.
+  private showInfo(response: unknown): void {
+    const message = backendErrorMessage(response);
+    if (message) this.snackbar.info(message);
   }
 
   // Shared attempt check for triggers, validates and resends. max null means "no limit".

@@ -11,7 +11,7 @@ import {
   CkycSearchOption,
   SearchAttemptedPhase, // used by the DV auto-submit in loadEnquiries()
 } from '../constants/ckyc-onboarding.constants';
-import { ckycErrorMessage } from '../utils/ckyc-error.util';
+import { backendErrorMessage, ckycErrorMessage } from '../utils/ckyc-error.util';
 import { SnackbarService } from 'src/app/shared/service/snackbar.service';
 import { CkycStepManager } from '../ckyc-step-manager';
 import {
@@ -37,7 +37,8 @@ export class CkycFlowStateService {
   private readonly ckycApi = inject(CkycOnboardingService);
   private readonly stepManager = new CkycStepManager();
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
-  // Every CKYC error is shown in the app snackbar (backend message first, CKYC_ERROR_MESSAGES when it sent none).
+  // Every CKYC error is shown in the app snackbar (backend message first, CKYC_ERROR_MESSAGES when it sent none);
+  // the backend's message on a successful action is shown with snackbar.info.
   private readonly snackbar = inject(SnackbarService);
 
   // navigation
@@ -169,7 +170,10 @@ export class CkycFlowStateService {
     }
     return this.ckycApi.submit(submitRequest).pipe(
       map((res) => {
-        if (res?.success && res.body?.success) return true;
+        if (res?.success && res.body?.success) {
+          this.showInfo(res);
+          return true;
+        }
         // Refused (top level or body): show why. A top-level refusal used to fail silently.
         this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
         return false;
@@ -239,6 +243,7 @@ export class CkycFlowStateService {
       .subscribe({
         next: (response: ICkycSearchResponse) => {
           if (response.success) {
+            this.showInfo(response);
             // No record for this search: say so and allow manual verification
             // (the list shows only enquiries with records).
             if (!response.body?.results?.length) {
@@ -263,6 +268,12 @@ export class CkycFlowStateService {
   matchId(enquiry: ICkycEnquiryListResponseBody, matchIndex: number): string {
     const match = enquiry.results[matchIndex];
     return [enquiry.searchKey ?? '', match?.enquiryId ?? '', match?.ckycRefNo ?? '', matchIndex].join(':');
+  }
+
+  // Backend message of a successful call, when it sends one.
+  private showInfo(response: unknown): void {
+    const message = backendErrorMessage(response);
+    if (message) this.snackbar.info(message);
   }
 
   private showHistoryError(message: string): void {

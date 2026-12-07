@@ -194,19 +194,7 @@ export const RELATED_PERSON_RELATION_OPTIONS = [
 // completely visible, and have not been invented here.
 
 // ---- Errors ----
-// Where an error is shown: each part of the flow has its own alert, placed next to that part.
-//   enquiry: under the search form · history: in the enquiry list · auth: in the active consent table
-//   (or under the match card before a table is on screen) · submit: above Submit CKYC.
-export type CkycErrorScope = 'enquiry' | 'history' | 'auth' | 'submit';
-
-// Heading of the alert: names the part of the flow; the message under it says what happened.
-export const CKYC_ERROR_TITLES: Record<CkycErrorScope, string> = {
-  enquiry: 'CKYC search',
-  history: 'Enquiry history',
-  auth: 'Authentication',
-  submit: 'CKYC submission',
-};
-
+// Every CKYC error is shown in the app snackbar (SnackbarService.error), by the CKYC state services.
 // Our messages, used only when the backend sends no message of its own (see utils/ckyc-error.util.ts).
 export const CKYC_ERROR_MESSAGES = {
   TRIGGER_ENQUIRIES_FAILED: 'We could not run the CKYC enquiries. Please retrigger them.',

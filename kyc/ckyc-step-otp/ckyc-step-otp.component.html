@@ -113,13 +113,6 @@
           }
         </mat-form-field>
 
-        @if (verifyFailed()) {
-          <div class="ckyc-otp__notice ckyc-otp__notice--warning" role="alert">
-            <fa-icon class="ckyc-otp__notice-icon" [icon]="warningIcon" />
-            <!-- Backend message first (e.g. "Invalid OTP."), ours when it sent none -->
-            <span>{{ otpNode()?.lastError || errorMessages.OTP_VERIFY_FAILED }}</span>
-          </div>
-        }
       </div>
 
       <!-- ---- Footer ---- -->

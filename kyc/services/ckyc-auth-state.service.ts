@@ -16,6 +16,7 @@ import {
   SearchAttemptedPhase,
 } from '../constants/ckyc-onboarding.constants';
 import { ckycErrorMessage } from '../utils/ckyc-error.util';
+import { SnackbarService } from 'src/app/shared/service/snackbar.service';
 import {
   AuthDomainState,
   ICkycAuthNodeConfig,
@@ -28,9 +29,9 @@ import { CkycSharedStateService } from './ckyc-shared-state.service';
 import { OtpIdentifier } from '../models/ckyc-consent-request.model';
 
 // Starting values for the two state signals below. resetAuth() puts them back, so every new match starts clean.
-// authState: loading flag of the running call, the attemptId the backend gives for this auth attempt, and the
-// error shown on the auth screen. otpState: everything the OTP screen needs (sent?, expiry, contact flags, banner).
-const INITIAL_AUTH_STATE: AuthDomainState = { loading: false, attemptId: null, error: null };
+// authState: loading flag of the running call and the attemptId the backend gives for this auth attempt. Errors go
+// to the app snackbar. otpState: everything the OTP screen needs (sent?, expiry, contact flags, banner).
+const INITIAL_AUTH_STATE: AuthDomainState = { loading: false, attemptId: null };
 const INITIAL_OTP_STATE: OtpDomainState = {
   generated: false,
   expiresAt: null,
@@ -56,6 +57,8 @@ export class CkycAuthStateService {
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
   private readonly ckycApi = inject(CkycOnboardingService);
   private readonly flow = inject(CkycFlowStateService);
+  // Every auth error is shown in the app snackbar (backend message first, CKYC_ERROR_MESSAGES when it sent none).
+  private readonly snackbar = inject(SnackbarService);
 
   // Fired by resetAuth(): stops every running modes / consent / validate call, including the follow-up calls the
   // queue starts by itself (those outlive the component that started the first one). This is the teardown for
@@ -102,16 +105,12 @@ export class CkycAuthStateService {
     const reached = this._authNodes().filter((node) => node.status !== 'PENDING' || node.order === current);
     return [...new Set(reached.map((node) => node.mode))];
   });
-  // The last reached mode's screen is the active one: it shows the error message and the Back button.
+  // The last reached mode's screen is the active one: it shows the Back button.
   readonly activeScreenMode = computed<AuthenticationMode | null>(() => this.reachedModes().at(-1) ?? null);
   // A consent or validate call is running.
   readonly isBusy = computed(
     () => this.authState().loading || this._authNodes().some((node) => node.status === 'IN_PROGRESS'),
   );
-  // The match card whose Authenticate did not start (modes did not load, or none is usable). The enquiry list
-  // has no auth screen, so that card shows authState.error. Cleared when modes load again and on reset.
-  private readonly _startFailedMatchKey = signal<string | null>(null);
-  readonly startFailedMatchKey = this._startFailedMatchKey.asReadonly();
 
   /**
    * Loads the modes the backend allows for this match and builds the auth queue from them.
@@ -125,7 +124,7 @@ export class CkycAuthStateService {
   ): Observable<boolean> {
     // Start from a clean state: stops calls of an earlier match and clears its queue.
     this.resetAuth();
-    this.authState.update((s) => ({ ...s, loading: true, error: null }));
+    this.authState.update((s) => ({ ...s, loading: true }));
     return this.ckycApi
       .getApplicableAuthenticationModes({
         enquiryId,
@@ -136,8 +135,7 @@ export class CkycAuthStateService {
       .pipe(
         tap((res) => {
           if (!res?.success) {
-            const error = ckycErrorMessage(res, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
-            this.authState.update((s) => ({ ...s, error }));
+            this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED));
             // Backend refused: authentication cannot happen, so the user is allowed to verify the customer manually.
             this.ckycSharedStateService.setManualVerificationEnabled(true);
             return;
@@ -155,8 +153,7 @@ export class CkycAuthStateService {
         // Callers only need to know if the modes loaded: true/false.
         map((res) => Boolean(res?.success)),
         catchError((err) => {
-          const error = ckycErrorMessage(err, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
-          this.authState.update((s) => ({ ...s, error }));
+          this.snackbar.error(ckycErrorMessage(err, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED));
           return of(false);
         }),
         finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
@@ -176,7 +173,7 @@ export class CkycAuthStateService {
     if (this._awaitingSelection()) return true;
     const first = this.currentNode();
     if (!first) {
-      this.authState.update((s) => ({ ...s, error: CKYC_ERROR_MESSAGES.NO_AUTH_METHODS }));
+      this.snackbar.error(CKYC_ERROR_MESSAGES.NO_AUTH_METHODS);
       this.ckycSharedStateService.setManualVerificationEnabled(true);
       return false;
     }
@@ -197,7 +194,6 @@ export class CkycAuthStateService {
     this._awaitingSelection.set(false);
     // node.order is the node's index in _authNodes, so the picked node becomes currentNode().
     this._currentNodeIndex.set(node.order);
-    this.authState.update((s) => ({ ...s, error: null }));
     this.sendCurrentNode().subscribe();
     return true;
   }
@@ -298,20 +294,19 @@ export class CkycAuthStateService {
   // Guard: only works while awaitingUserTrigger() is true (current node PENDING, or FAILED send with attempts left).
   triggerAwaitingNode(): Observable<boolean> {
     if (!this.awaitingUserTrigger()) return of(false);
-    this.authState.update((s) => ({ ...s, error: null }));
     return this.sendCurrentNode();
   }
 
   /**
    * Validates the current node. A failure counts against the node's maxValidateAttempts (null = unlimited, as for
    * OTP, whose attempts are its resends); once used up, the queue moves on, except for a node picked in the method
-   * picker, which stops there (the user goes Back). With unlimited attempts the error shows and the node stays, so
-   * "Download Data" can be retried.
+   * picker, which stops there (the user goes Back). With unlimited attempts the snackbar shows the error and the node
+   * stays, so "Download Data" can be retried.
    */
   validate(otp?: string, otpIdentifier?: OtpIdentifier): Observable<boolean> {
     const node = this.currentNode();
     if (!node) return of(false);
-    // Our message when the backend sends none; the OTP card shows it under the code field.
+    // Our message when the backend sends none.
     const validateFallback =
       node.mode === AuthenticationMode.OTP
         ? CKYC_ERROR_MESSAGES.OTP_VERIFY_FAILED
@@ -326,7 +321,7 @@ export class CkycAuthStateService {
     };
     // Loading starts when the call does (on subscribe), like triggerConsent.
     return defer(() => {
-      this.authState.update((s) => ({ ...s, loading: true, error: null }));
+      this.authState.update((s) => ({ ...s, loading: true }));
       return this.ckycApi.validateConsent(request);
     }).pipe(
       map((response) => {
@@ -369,16 +364,8 @@ export class CkycAuthStateService {
   resetAuth(): void {
     this.cancelConsent$.next();
     this.clearQueue();
-    this._startFailedMatchKey.set(null);
     this.authState.set(INITIAL_AUTH_STATE);
     this.otpState.set(INITIAL_OTP_STATE);
-  }
-
-  // Authenticate did not start for this match card: the card shows the auth error (see startFailedMatchKey).
-  // matchKey is '<enquiryId>_<matchIndex>', built by the match card (CkycEnquiryDetailsComponent); that card compares
-  // it with startFailedMatchKey to show the error only on itself.
-  markStartFailed(matchKey: string): void {
-    this._startFailedMatchKey.set(matchKey);
   }
 
   // ---- Auth queue: building ----
@@ -454,8 +441,6 @@ export class CkycAuthStateService {
   // (expiresAt = now + TTL) and keeps the backend messages to show in the "OTP sent" banner.
   private onTriggerSuccess(nodeId: string, messages?: string[]): void {
     const node = this.updateNode(nodeId, { status: 'SUCCESS', triggerSuccess: true, lastError: null });
-    // Success after an error (failed send, re-trigger, resend, fallback): the earlier error no longer applies.
-    this.authState.update((s) => ({ ...s, error: null }));
     if (node?.mode === AuthenticationMode.OTP) {
       this.otpState.update((s) => ({
         ...s,
@@ -468,8 +453,8 @@ export class CkycAuthStateService {
 
   // Consent call failed. Order of decisions:
   // 1. mark the node FAILED and count the attempt;
-  // 2. attempts left -> stay on this node and show the error (user can Re-trigger);
-  // 3. no attempts left and picked from the picker -> stay, show the error (user goes Back);
+  // 2. attempts left -> stay on this node and show the error in the snackbar (user can Re-trigger);
+  // 3. no attempts left and picked from the picker -> stay, show the error in the snackbar (user goes Back);
   // 4. otherwise -> move to the next node in the queue (fallback).
   private onTriggerFailure(nodeId: string, message: string): void {
     const previous = this.findNode(nodeId);
@@ -486,20 +471,20 @@ export class CkycAuthStateService {
     if (this.hasAttemptsLeft(node.triggerAttemptCount, node.maxTriggerAttempts)) {
       // Stay on this node; the user sends it again (e.g. "Re-trigger OTP"). Backend message first (it used to be
       // replaced by "<label> failed. Please try again.").
-      this.authState.update((s) => ({ ...s, error: message }));
+      this.snackbar.error(message);
       return;
     }
     if (node.selectable) {
       // Method picker: no fallback to another node. The user goes Back to the enquiries and picks again.
-      this.authState.update((s) => ({ ...s, error: message }));
+      this.snackbar.error(message);
       return;
     }
     this.moveToNextNode(node);
   }
 
   // Returns false, so validate() can return it directly.
-  // Validate failed: count the attempt and save the error. When the node's validate attempts are used up it becomes
-  // FAILED and (unless it was picked in the picker) the queue falls back to the next node.
+  // Validate failed: count the attempt, save the error and show it in the snackbar. When the node's validate attempts
+  // are used up it becomes FAILED and (unless it was picked in the picker) the queue falls back to the next node.
   private onValidateFailure(nodeId: string, message: string): false {
     const previous = this.findNode(nodeId);
     if (!previous) return false;
@@ -508,10 +493,8 @@ export class CkycAuthStateService {
       validateAttemptCount: previous.validateAttemptCount + 1,
       lastError: message,
     })!;
-    // The OTP screen shows its own attempt count; FACEAUTH / PHYSICAL show the error message.
-    if (node.mode !== AuthenticationMode.OTP) {
-      this.authState.update((s) => ({ ...s, error: message }));
-    }
+    // Every mode, OTP included (the OTP card no longer shows its own verify notice).
+    this.snackbar.error(message);
     if (!this.hasAttemptsLeft(node.validateAttemptCount, node.maxValidateAttempts)) {
       this.updateNode(nodeId, { status: 'FAILED' });
       // Method picker: no fallback to another node. The user goes Back to the enquiries and picks again.
@@ -529,7 +512,7 @@ export class CkycAuthStateService {
     const next = this._authNodes()[usedUp.order + 1];
     if (!next) {
       this._currentNodeIndex.set(null);
-      this.authState.update((s) => ({ ...s, error: CKYC_ERROR_MESSAGES.AUTH_METHODS_EXHAUSTED(usedUp.label) }));
+      this.snackbar.error(CKYC_ERROR_MESSAGES.AUTH_METHODS_EXHAUSTED(usedUp.label));
       this.ckycSharedStateService.setManualVerificationEnabled(true);
       return;
     }

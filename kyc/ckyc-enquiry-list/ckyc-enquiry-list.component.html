@@ -14,8 +14,6 @@
       </span>
     </div>
   </div>
-  <!-- History errors, where the history would be -->
-  <app-ckyc-error-alert scope="history" />
   @for (group of flow.enquiryGroups() | keyvalue; track group.key; let isFirst = $first) {
     <section class="ckyc-history__group">
       <div class="ckyc-history__group-header">

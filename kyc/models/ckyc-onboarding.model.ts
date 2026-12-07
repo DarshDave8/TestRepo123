@@ -130,7 +130,6 @@ export interface CkycBusinessError {
 // auth related UI model
 export interface AuthDomainState {
   loading: boolean; // modes loading or a validate call running
-  error: string | null; // shown on the active auth screen
   attemptId: string | null; // may be it will be replaced with attemptid
 }
 

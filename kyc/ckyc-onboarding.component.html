@@ -3,8 +3,6 @@
     <!-- <app-ckyc-search /> -->
     @if (searchAttemptedPhase() === phase.PROFILE_CREATION) {
       <app-ckyc-search-v2 />
-      <!-- Search errors, under the search form -->
-      <app-ckyc-error-alert scope="enquiry" />
     }
     <app-ckyc-enquiry-list />
   } @else {
@@ -13,8 +11,6 @@
       [match]="flow.activeMatchSelection()?.selectedResult!"
       [matchIndex]="flow.activeMatchSelection()?.matchIndex!"
     />
-    <!-- Every auth error (load modes, send, verify, fallback), once, above all the consent tables. -->
-    <app-ckyc-error-alert scope="auth" />
 
     <!-- Method picker (DV): every method and its factors; nothing is sent until the user picks one. -->
     @if (ckycAuthState.awaitingSelection()) {

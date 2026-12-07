@@ -12,6 +12,7 @@ import {
   SearchAttemptedPhase, // used by the DV auto-submit in loadEnquiries()
 } from '../constants/ckyc-onboarding.constants';
 import { ckycErrorMessage } from '../utils/ckyc-error.util';
+import { SnackbarService } from 'src/app/shared/service/snackbar.service';
 import { CkycStepManager } from '../ckyc-step-manager';
 import {
   CkycEnquiryGroups,
@@ -36,6 +37,8 @@ export class CkycFlowStateService {
   private readonly ckycApi = inject(CkycOnboardingService);
   private readonly stepManager = new CkycStepManager();
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
+  // Every CKYC error is shown in the app snackbar (backend message first, CKYC_ERROR_MESSAGES when it sent none).
+  private readonly snackbar = inject(SnackbarService);
 
   // navigation
   readonly step = this.stepManager.step;
@@ -49,11 +52,11 @@ export class CkycFlowStateService {
   // status signal
   readonly isEditable = signal<boolean>(false);
   readonly historyLoading = signal<boolean>(false);
+  // Last history / search error. Shown in the snackbar when set; kept because the onboarding screen reports
+  // FAILURE to its host while either is set (hasAnyError).
   readonly historyError = signal<string | null>(null);
   readonly enquiryLoading = signal<boolean>(false);
   readonly enquiryError = signal<string | null>(null);
-  // Update-enquiry / submit errors, shown above Submit CKYC (they used to go to enquiryError, the search alert).
-  readonly submitError = signal<string | null>(null);
 
   private readonly validatedDetailsSubject = new Subject<ICustomerBasicDetails>();
   readonly validatedDetails$: Observable<ICustomerBasicDetails> = this.validatedDetailsSubject.asObservable();
@@ -111,7 +114,6 @@ export class CkycFlowStateService {
   // If the user confirmed that none of the enquiries pertains to the customer, mark them so with update-enquiry
   // first, then submit; otherwise (or when there is nothing to mark) submit directly.
   ckycDvSubmit(): Observable<boolean> {
-    this.submitError.set(null);
     if (!this.ckycSharedStateService.isCkycConsentChecked() || this.enquiries().length === 0) {
       return this.submitCkyc();
     }
@@ -136,11 +138,11 @@ export class CkycFlowStateService {
       // Submit only after the update succeeded; a refused update used to fail silently.
       switchMap((res) => {
         if (res?.success) return this.submitCkyc();
-        this.submitError.set(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED));
+        this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED));
         return of(false);
       }),
       catchError((error) => {
-        this.submitError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED));
+        this.snackbar.error(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED));
         return of(false);
       }),
       takeUntil(this.reset$),
@@ -148,7 +150,6 @@ export class CkycFlowStateService {
   }
 
   submitCkyc(): Observable<boolean> {
-    this.submitError.set(null);
     const submitRequest: ISubmitCkycRequest = {
       enquiryId: '',
       enquiryResponseId: null,
@@ -170,11 +171,11 @@ export class CkycFlowStateService {
       map((res) => {
         if (res?.success && res.body?.success) return true;
         // Refused (top level or body): show why. A top-level refusal used to fail silently.
-        this.submitError.set(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
+        this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
         return false;
       }),
       catchError((error) => {
-        this.submitError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
+        this.snackbar.error(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
         return of(false);
       }),
       takeUntil(this.reset$),
@@ -217,11 +218,11 @@ export class CkycFlowStateService {
               }
             }
           } else {
-            this.historyError.set(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
+            this.showHistoryError(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
           }
         },
         error: (error) => {
-          this.historyError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
+          this.showHistoryError(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
         },
       });
   }
@@ -242,16 +243,16 @@ export class CkycFlowStateService {
             // (the list shows only enquiries with records).
             if (!response.body?.results?.length) {
               this.ckycSharedStateService.setManualVerificationEnabled(true);
-              this.enquiryError.set(CKYC_ERROR_MESSAGES.NO_RECORD_FOUND);
+              this.showEnquiryError(CKYC_ERROR_MESSAGES.NO_RECORD_FOUND);
             }
             this.stepManager.goTo('enquiryReceived');
             this.loadEnquiries();
           } else {
-            this.enquiryError.set(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
+            this.showEnquiryError(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
           }
         },
         error: (error) => {
-          this.enquiryError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
+          this.showEnquiryError(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
         },
       });
   }
@@ -262,6 +263,16 @@ export class CkycFlowStateService {
   matchId(enquiry: ICkycEnquiryListResponseBody, matchIndex: number): string {
     const match = enquiry.results[matchIndex];
     return [enquiry.searchKey ?? '', match?.enquiryId ?? '', match?.ckycRefNo ?? '', matchIndex].join(':');
+  }
+
+  private showHistoryError(message: string): void {
+    this.historyError.set(message);
+    this.snackbar.error(message);
+  }
+
+  private showEnquiryError(message: string): void {
+    this.enquiryError.set(message);
+    this.snackbar.error(message);
   }
 
   private getTimestamp(enquiry: ICkycEnquiryListResponseBody): number | null {
@@ -324,7 +335,6 @@ export class CkycFlowStateService {
     this.historyError.set(null);
     this.enquiryLoading.set(false);
     this.enquiryError.set(null);
-    this.submitError.set(null);
     this.savedOvds.set([]);
     this.searchValues.set({});
     this.relatedPersonValues.set({});

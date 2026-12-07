@@ -21,7 +21,6 @@ import { CkycFlowStateService } from './services/ckyc-flow-state.service';
 import { CkycSearchV2Component } from './ckyc-search-v2/ckyc-search-v2.component';
 import { AuthenticationMode, SearchAttemptedPhase } from './constants/ckyc-onboarding.constants';
 import { CkycAuthStateService } from './services/ckyc-auth-state.service';
-import { CkycErrorAlertComponent } from './ckyc-error-alert/ckyc-error-alert.component';
 import { CkycSharedStateService } from './services/ckyc-shared-state.service';
 import { CkycEnquiryDetailsComponent } from './ckyc-enquiry-list/ckyc-enquiry-details/ckyc-enquiry-details.component';
 import { CkycAuthMethodPickerComponent } from './ckyc-auth-method-picker/ckyc-auth-method-picker.component';
@@ -35,7 +34,6 @@ import { CkycAuthMethodPickerComponent } from './ckyc-auth-method-picker/ckyc-au
     NonOtpAuthenticationComponent,
     CkycFaceAuthenticationComponent,
     CkycSearchV2Component,
-    CkycErrorAlertComponent,
     CkycEnquiryDetailsComponent,
     CkycAuthMethodPickerComponent,
   ],

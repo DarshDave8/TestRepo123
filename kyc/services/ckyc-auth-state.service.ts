@@ -483,7 +483,8 @@ export class CkycAuthStateService {
       this.snackbar.error(message);
       return;
     }
-    this.moveToNextNode(node);
+    // Used up: the queue moves on and shows why (the backend message), see moveToNextNode.
+    this.moveToNextNode(node, message);
   }
 
   // Returns false, so validate() can return it directly.
@@ -497,13 +498,17 @@ export class CkycAuthStateService {
       validateAttemptCount: previous.validateAttemptCount + 1,
       lastError: message,
     })!;
-    // Every mode, OTP included (the OTP card no longer shows its own verify notice).
-    this.snackbar.error(message);
     if (!this.hasAttemptsLeft(node.validateAttemptCount, node.maxValidateAttempts)) {
       this.updateNode(nodeId, { status: 'FAILED' });
+      // Used up and not picked in the picker: the queue moves on and shows why, see moveToNextNode.
+      if (!node.selectable) {
+        this.moveToNextNode(node, message);
+        return false;
+      }
       // Method picker: no fallback to another node. The user goes Back to the enquiries and picks again.
-      if (!node.selectable) this.moveToNextNode(node);
     }
+    // Every mode, OTP included (the OTP card no longer shows its own verify notice).
+    this.snackbar.error(message);
     return false;
   }
 
@@ -511,15 +516,18 @@ export class CkycAuthStateService {
    * Moves past a used-up node. No node left -> manual verification. Otherwise the next node becomes current,
    * and is sent right away when it is autoTrigger (else it waits for the user).
    */
-  private moveToNextNode(usedUp: ICkycAuthNodeConfig): void {
+  // reason: why usedUp failed (backend message first). The snackbar shows one message at a time, so it goes in the
+  // same snackbar as "no other method" instead of being replaced by it.
+  private moveToNextNode(usedUp: ICkycAuthNodeConfig, reason: string): void {
     // order is the index, so order + 1 is the next node in the queue (undefined after the last one).
     const next = this._authNodes()[usedUp.order + 1];
     if (!next) {
       this._currentNodeIndex.set(null);
-      this.snackbar.error(CKYC_ERROR_MESSAGES.AUTH_METHODS_EXHAUSTED(usedUp.label));
+      this.snackbar.error(`${reason} ${CKYC_ERROR_MESSAGES.AUTH_METHODS_EXHAUSTED(usedUp.label)}`);
       this.ckycSharedStateService.setManualVerificationEnabled(true);
       return;
     }
+    this.snackbar.error(reason);
     this._currentNodeIndex.set(next.order);
     if (next.mode !== usedUp.mode) {
       // No "<mode> failed. Falling back to <mode>." of ours: the switch to the next mode shows no extra message.

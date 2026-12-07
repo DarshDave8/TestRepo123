@@ -2,7 +2,7 @@
 // SOURCE GAP: not every original line is visible. Do not treat this as build-ready.
 // SOURCE GAP: the real file also has triggerEnquiries() and triggerEnquiriesResponse (seen only in part in
 // 9689250e); they are not transcribed here.
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Subject, catchError, finalize, map, of, switchMap, takeUntil, type Observable } from 'rxjs';
 import { CkycOnboardingService } from './ckyc-onboarding.service';
 import {
@@ -53,11 +53,13 @@ export class CkycFlowStateService {
   // status signal
   readonly isEditable = signal<boolean>(false);
   readonly historyLoading = signal<boolean>(false);
-  // Last history / search error. Shown in the snackbar when set; kept because the onboarding screen reports
-  // FAILURE to its host while either is set (hasAnyError).
-  readonly historyError = signal<string | null>(null);
+  // Last history / search error. Every message set here is shown in the snackbar (see the constructor), whoever sets
+  // it: this service, or a screen outside it (search form, DV Trigger Enquiries). The onboarding screen also reports
+  // FAILURE to its host while either is set (hasAnyError). equal: never equal, so the same message set again (a second
+  // identical failure) is shown again.
+  readonly historyError = signal<string | null>(null, { equal: () => false });
   readonly enquiryLoading = signal<boolean>(false);
-  readonly enquiryError = signal<string | null>(null);
+  readonly enquiryError = signal<string | null>(null, { equal: () => false });
 
   private readonly validatedDetailsSubject = new Subject<ICustomerBasicDetails>();
   readonly validatedDetails$: Observable<ICustomerBasicDetails> = this.validatedDetailsSubject.asObservable();
@@ -110,6 +112,12 @@ export class CkycFlowStateService {
     }
     return grouped;
   });
+
+  constructor() {
+    // Every history / search error goes to the snackbar, whoever set it.
+    effect(() => this.showError(this.historyError()));
+    effect(() => this.showError(this.enquiryError()));
+  }
 
   // Submit action for the CKYC flow in DV.
   // If the user confirmed that none of the enquiries pertains to the customer, mark them so with update-enquiry
@@ -222,11 +230,11 @@ export class CkycFlowStateService {
               }
             }
           } else {
-            this.showHistoryError(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
+            this.historyError.set(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
           }
         },
         error: (error) => {
-          this.showHistoryError(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
+          this.historyError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
         },
       });
   }
@@ -248,16 +256,16 @@ export class CkycFlowStateService {
             // (the list shows only enquiries with records).
             if (!response.body?.results?.length) {
               this.ckycSharedStateService.setManualVerificationEnabled(true);
-              this.showEnquiryError(CKYC_ERROR_MESSAGES.NO_RECORD_FOUND);
+              this.enquiryError.set(CKYC_ERROR_MESSAGES.NO_RECORD_FOUND);
             }
             this.stepManager.goTo('enquiryReceived');
             this.loadEnquiries();
           } else {
-            this.showEnquiryError(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
+            this.enquiryError.set(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
           }
         },
         error: (error) => {
-          this.showEnquiryError(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
+          this.enquiryError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
         },
       });
   }
@@ -276,14 +284,9 @@ export class CkycFlowStateService {
     if (message) this.snackbar.info(message);
   }
 
-  private showHistoryError(message: string): void {
-    this.historyError.set(message);
-    this.snackbar.error(message);
-  }
-
-  private showEnquiryError(message: string): void {
-    this.enquiryError.set(message);
-    this.snackbar.error(message);
+  // null (cleared) shows nothing. untracked: the snackbar call must not make the effect depend on other signals.
+  private showError(message: string | null): void {
+    if (message) untracked(() => this.snackbar.error(message));
   }
 
   private getTimestamp(enquiry: ICkycEnquiryListResponseBody): number | null {

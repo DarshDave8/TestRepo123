@@ -1,6 +1,6 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
-import { defer, Observable, of, Subject } from 'rxjs';
-import { tap, catchError, finalize, map, takeUntil } from 'rxjs/operators';
+import { Observable, of, Subject } from 'rxjs';
+import { tap, catchError, map, takeUntil } from 'rxjs/operators';
 import { CkycOnboardingService } from './ckyc-onboarding.service';
 import {
   CKYC_ERROR_MESSAGES,
@@ -26,7 +26,7 @@ import { CkycFlowStateService } from './ckyc-flow-state.service';
 import { CkycSharedStateService } from './ckyc-shared-state.service';
 import { OtpIdentifier } from '../models/ckyc-consent-request.model';
 
-const INITIAL_AUTH_STATE: AuthDomainState = { loading: false, attemptId: null };
+const INITIAL_AUTH_STATE: AuthDomainState = { attemptId: null };
 
 const INITIAL_OTP_STATE: OtpDomainState = {
   generated: false,
@@ -105,16 +105,6 @@ export class CkycAuthStateService {
   readonly activeScreenMode = computed<AuthenticationMode | null>(() => this.reachedModes().at(-1) ?? null);
 
   /**
-   * true while any call is running; screens disable their buttons.
-   *
-   * Code notes: two sources are checked because they cover different calls. authState.loading is set by the
-   * modes call and by validate; a node in IN_PROGRESS covers trigger calls and the CONSENT_AVAILABLE validate.
-   */
-  readonly isBusy = computed(
-    () => this.authState().loading || this._authNodes().some((node) => node.status === 'IN_PROGRESS'),
-  );
-
-  /**
    * Step 1. Asks the backend which modes this match allows, then builds the queue.
    *
    * - Clears anything left from a previous match first.
@@ -126,7 +116,6 @@ export class CkycAuthStateService {
    * - tap: does the work with the response (state updates) without changing it.
    * - map: turns the response into true / false for the caller.
    * - catchError: an HTTP error shows the error and becomes false, so the caller never gets an error.
-   * - finalize: always runs at the end (success, error or cancel) and switches the spinner off.
    * - takeUntil(cancelConsent$): resetAuth() stops the call; the reply is then ignored.
    * @returns true when the modes loaded, false otherwise.
    */
@@ -137,7 +126,6 @@ export class CkycAuthStateService {
     phase: SearchAttemptedPhase,
   ): Observable<boolean> {
     this.resetAuth();
-    this.authState.update((s) => ({ ...s, loading: true }));
     return this.ckycApi
       .getApplicableAuthenticationModes({
         enquiryId,
@@ -166,7 +154,6 @@ export class CkycAuthStateService {
           this.snackbar.error(CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
           return of(false);
         }),
-        finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
         takeUntil(this.cancelConsent$),
       );
   }
@@ -213,26 +200,15 @@ export class CkycAuthStateService {
    * Makes the current node's first call.
    *
    * - Usually that is trigger.
-   * - CONSENT_AVAILABLE has no trigger (consent exists), so it goes straight to validate. defer() means nothing
-   *   happens until someone subscribes. The node is marked IN_PROGRESS so isBusy stays true for the whole call
-   *   (authState.loading alone can be cleared early). When the call ends the node is marked SUCCESS, so a failed
-   *   download can be retried with "Download Data".
-   *
-   * Code notes: `if (status === 'IN_PROGRESS')` in finalize only changes a node that is still busy. If validate
-   * already moved the node on (e.g. to FAILED and the next node), finalize leaves it alone.
+   * - CONSENT_AVAILABLE has no trigger (consent exists), so it goes straight to validate. The node is marked
+   *   SUCCESS (ready to validate) first, so a failed download can be retried with "Download Data".
    */
   private sendCurrentNode(): Observable<boolean> {
     const node = this.currentNode();
     if (!node) return of(false);
     if (node.requiresTrigger) return this.triggerConsent();
-    return defer(() => {
-      this.updateNode(node.id, { status: 'IN_PROGRESS', lastError: null });
-      return this.validate();
-    }).pipe(
-      finalize(() => {
-        if (this.findNode(node.id)?.status === 'IN_PROGRESS') this.updateNode(node.id, { status: 'SUCCESS' });
-      }),
-    );
+    this.updateNode(node.id, { status: 'SUCCESS' });
+    return this.validate();
   }
 
   /**
@@ -242,14 +218,11 @@ export class CkycAuthStateService {
    * - Failure (refused or HTTP error): retry, stop, or move to the next node. See onTriggerFailure.
    * - OTP only: saves the backend timeStamp as "Last OTP attempt" (null if missing or invalid). On an HTTP
    *   error the backend body is under error.error.
-   * - Cancelled before a reply (Back / screen closed): the node goes back to PENDING (not sent).
    *
    * Code notes:
    * - `attemptId!` tells TypeScript the value is not null. It is set by loadApplicableModes before any trigger.
    * - `as ITriggerConsentRequest` forces the payload type: leadId and searchAttemptedPhase can be null in the
    *   shared state, while the request type does not allow null.
-   * - defer(): the node is marked IN_PROGRESS only when the call really starts (on subscribe), not when this
-   *   method is called.
    * - `Date.parse(x ?? '')` gives NaN for a missing or bad date; `Number.isFinite` turns NaN into null.
    * - map handles a reply with success false; catchError handles an HTTP error. Both go to onTriggerFailure.
    * @returns true when the backend accepted the request.
@@ -264,10 +237,7 @@ export class CkycAuthStateService {
       authFactor: node.subType,
       searchAttemptedPhase: this.ckycSharedStateService.searchAttemptedPhase(),
     } as ITriggerConsentRequest;
-    return defer(() => {
-      this.updateNode(node.id, { status: 'IN_PROGRESS', lastError: null });
-      return this.ckycApi.triggerConsent(payload);
-    }).pipe(
+    return this.ckycApi.triggerConsent(payload).pipe(
       map((response) => {
         if (payload.consentType === AuthenticationMode.OTP) {
           const timestamp = Date.parse(response?.body?.timeStamp ?? '');
@@ -289,9 +259,6 @@ export class CkycAuthStateService {
         this.onTriggerFailure(node.id, CKYC_ERROR_MESSAGES.CONSENT_TRIGGER_FAILED(node.label));
         return of(false);
       }),
-      finalize(() => {
-        if (this.findNode(node.id)?.status === 'IN_PROGRESS') this.updateNode(node.id, { status: 'PENDING' });
-      }),
       takeUntil(this.cancelConsent$),
     );
   }
@@ -300,7 +267,6 @@ export class CkycAuthStateService {
    * "Resend OTP": triggers the OTP node again.
    *
    * - Limited by maxResends; only resends the backend accepted are counted. Wrong OTP entries are not counted.
-   * - Ignored while a send is running (stops a double tap sending two OTPs).
    *
    * Code notes: after the reply the node is read again with findNode(). The `node` captured at the start is an
    * old copy; its resendCount may be out of date.
@@ -308,7 +274,7 @@ export class CkycAuthStateService {
    */
   resendOtp(): Observable<boolean> {
     const node = this.currentNode();
-    if (!node || node.status === 'IN_PROGRESS' || !this.hasAttemptsLeft(node.resendCount, node.maxResends)) return of(false);
+    if (!node || !this.hasAttemptsLeft(node.resendCount, node.maxResends)) return of(false);
     return this.triggerConsent().pipe(
       tap((sent) => {
         const current = this.findNode(node.id);
@@ -338,7 +304,6 @@ export class CkycAuthStateService {
    *
    * Code notes:
    * - `attemptId!` / `searchAttemptedPhase()!` tell TypeScript these are not null; both are set before validate.
-   * - defer(): the spinner (authState.loading) starts only when the call really starts (on subscribe).
    * - catchError wraps the result in of(...) because catchError must return an Observable.
    * - `selection ? {...} : selection` updates the selected match only if there is one (null stays null).
    * @param otp the code the user typed (OTP only).
@@ -359,10 +324,7 @@ export class CkycAuthStateService {
       consentData: otp ? { otp, otpIdentifier } : {},
       searchAttemptedPhase: this.ckycSharedStateService.searchAttemptedPhase()!,
     };
-    return defer(() => {
-      this.authState.update((s) => ({ ...s, loading: true }));
-      return this.ckycApi.validateConsent(request);
-    }).pipe(
+    return this.ckycApi.validateConsent(request).pipe(
       map((response) => {
         if (!response?.success) {
           return this.onValidateFailure(node.id, response?.messages?.join(' ') || validateFallback);
@@ -376,7 +338,6 @@ export class CkycAuthStateService {
         return true;
       }),
       catchError(() => of(this.onValidateFailure(node.id, validateFallback))),
-      finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
       takeUntil(this.cancelConsent$),
     );
   }

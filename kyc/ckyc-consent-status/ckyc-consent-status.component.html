@@ -15,14 +15,12 @@
         <tr>
           <td class="consent-status__index">{{ index + 1 }}</td>
           <td class="consent-status__request">{{ node.label }}</td>
-          <!-- Calling has its pulsing dot instead of an icon -->
           <td class="consent-status__status">
             @if (triggerStatus(node); as status) {
               <span
                 class="consent-result"
                 [class.consent-result--success]="status === 'SUCCESS'"
                 [class.consent-result--failed]="status === 'FAILED'"
-                [class.consent-result--calling]="status === 'CALLING'"
               >
                 @if (callStatusIcon[status]; as icon) {
                   <fa-icon [icon]="icon" />
@@ -39,7 +37,6 @@
                 class="consent-result"
                 [class.consent-result--success]="status === 'SUCCESS'"
                 [class.consent-result--failed]="status === 'FAILED'"
-                [class.consent-result--calling]="status === 'CALLING'"
               >
                 @if (callStatusIcon[status]; as icon) {
                   <fa-icon [icon]="icon" />
@@ -52,7 +49,7 @@
           </td>
           <td class="consent-status__action">
             @if (canDownload(node)) {
-              <button mat-stroked-button class="consent-status__button-secondary" type="button" [disabled]="isBusy()" (click)="downloadData(node)">
+              <button mat-stroked-button class="consent-status__button-secondary" type="button" (click)="downloadData(node)">
                 @if (node.validateSuccess === false) {
                   <!-- The last download failed -->
                   <fa-icon [icon]="refreshIcon" />Retry Download
@@ -62,11 +59,11 @@
               </button>
             } @else if (canTrigger(node)) {
               @if (node.status === "FAILED") {
-                <button mat-stroked-button class="consent-status__button-secondary" type="button" [disabled]="isBusy()" (click)="triggerNode(node)">
+                <button mat-stroked-button class="consent-status__button-secondary" type="button" (click)="triggerNode(node)">
                   <fa-icon [icon]="refreshIcon" />Re-trigger
                 </button>
               } @else {
-                <button mat-flat-button class="consent-status__button-primary" type="button" [disabled]="isBusy()" (click)="triggerNode(node)">
+                <button mat-flat-button class="consent-status__button-primary" type="button" (click)="triggerNode(node)">
                   <fa-icon [icon]="sendIcon" />Trigger
                 </button>
               }

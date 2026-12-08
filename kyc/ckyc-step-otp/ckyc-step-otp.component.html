@@ -105,7 +105,6 @@
             autocomplete="one-time-code"
             aria-describedby="ckyc-otp-help"
             [formControl]="otpControl"
-            [readonly]="isSubmitting()"
             (keydown.enter)="submit()"
           />
           @if (otpControl.invalid && otpControl.touched) {
@@ -127,7 +126,7 @@
             mat-stroked-button
             class="ckyc-otp__resend"
             type="button"
-            [disabled]="countdown() > 0 || noResendsLeft() || ckycAuthState.isBusy()"
+            [disabled]="countdown() > 0 || noResendsLeft()"
             (click)="resend()"
           >
             <fa-icon [icon]="refreshIcon" />Resend OTP
@@ -136,13 +135,10 @@
             mat-flat-button
             class="ckyc-otp__verify"
             type="button"
-            [disabled]="
-              radioControl.invalid || otpControl.invalid || isSubmitting()
-            "
-            [attr.aria-busy]="isSubmitting()"
+            [disabled]="radioControl.invalid || otpControl.invalid"
             (click)="submit()"
           >
-            <fa-icon [icon]="approveIcon" />{{ isSubmitting() ? "Verifying…" : "Verify OTP" }}
+            <fa-icon [icon]="approveIcon" />Verify OTP
           </button>
         </div>
       </footer>

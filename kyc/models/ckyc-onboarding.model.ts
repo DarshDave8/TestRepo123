@@ -129,7 +129,6 @@ export interface CkycBusinessError {
 
 // Auth state read by the CKYC auth screens (see CkycAuthStateService).
 export interface AuthDomainState {
-  loading: boolean; // true while the modes call or a validate call is running
   attemptId: string | null; // backend id for this auth attempt; every trigger / validate call sends it
 }
 
@@ -147,9 +146,9 @@ export interface OtpDomainState {
 // A "node" = one way we can try to get consent: a mode (OTP / FACEAUTH / MANUAL / CONSENT_AVAILABLE) plus, for
 // FACEAUTH and MANUAL, a factor (DOB / RELATION / BIRTHYEARPINCODE). E.g. FACEAUTH_DOB. The queue lists them in
 // fallback order. AUTH_CONFIG decides which nodes exist, their order and limits; a node records what happened.
-// Status: PENDING = not sent, IN_PROGRESS = call running, SUCCESS = sent (ready to validate), FAILED = call failed.
+// Status: PENDING = not sent, SUCCESS = sent (ready to validate), FAILED = call failed.
 
-export type AuthNodeStatus = 'PENDING' | 'IN_PROGRESS' | 'SUCCESS' | 'FAILED';
+export type AuthNodeStatus = 'PENDING' | 'SUCCESS' | 'FAILED';
 
 export interface ICkycAuthNodeConfig {
   id: string; // `${mode}` or `${mode}_${factor}`, e.g. 'FACEAUTH_DOB', 'OTP'

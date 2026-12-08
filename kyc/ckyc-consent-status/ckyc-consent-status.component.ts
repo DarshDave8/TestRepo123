@@ -9,12 +9,11 @@ import { ICkycAuthNodeConfig } from '../models/ckyc-onboarding.model';
 import { CkycAuthStateService } from '../services/ckyc-auth-state.service';
 
 // State of one call of a row: Trigger status = the consent call, Download / Verify status = the validate call.
-type CallStatus = 'AWAITING' | 'CALLING' | 'SUCCESS' | 'FAILED';
+type CallStatus = 'AWAITING' | 'SUCCESS' | 'FAILED';
 
-// Icon beside the text, so the state does not rely on colour alone. CALLING keeps its pulsing dot.
+// Icon beside the text, so the state does not rely on colour alone.
 const CALL_STATUS_ICON: Record<CallStatus, IconDefinition | null> = {
   AWAITING: dotIcon,
-  CALLING: null,
   SUCCESS: approveIcon,
   FAILED: closeIcon,
 };
@@ -22,19 +21,16 @@ const CALL_STATUS_ICON: Record<CallStatus, IconDefinition | null> = {
 // Each text names its call: on narrow screens the column headers are hidden.
 const TRIGGER_STATUS_TEXT: Record<CallStatus, string> = {
   AWAITING: 'Awaiting action',
-  CALLING: 'Calling',
   SUCCESS: 'Sent',
   FAILED: 'Send failed',
 };
 const DOWNLOAD_STATUS_TEXT: Record<CallStatus, string> = {
   AWAITING: 'Awaiting action',
-  CALLING: 'Downloading',
   SUCCESS: 'Downloaded',
   FAILED: 'Download failed',
 };
 const VERIFY_STATUS_TEXT: Record<CallStatus, string> = {
   AWAITING: 'Awaiting action',
-  CALLING: 'Verifying',
   SUCCESS: 'Verified',
   FAILED: 'Verification failed',
 };
@@ -73,7 +69,6 @@ export class CkycConsentStatusComponent {
       .authNodes()
       .filter((node) => node.mode === this.mode() && (node.status !== 'PENDING' || node.id === this.awaitingNodeId())),
   );
-  readonly isBusy = this.authStore.isBusy;
   readonly callStatusIcon = CALL_STATUS_ICON;
   readonly triggerStatusText = TRIGGER_STATUS_TEXT;
   // OTP is validated through the OTP form: Verify status
@@ -88,14 +83,12 @@ export class CkycConsentStatusComponent {
   // null: the mode has no consent call (Existing consent).
   triggerStatus(node: ICkycAuthNodeConfig): CallStatus | null {
     if (!node.requiresTrigger) return null;
-    if (node.status === 'IN_PROGRESS') return 'CALLING';
     if (node.triggerSuccess === null) return 'AWAITING';
     return node.triggerSuccess ? 'SUCCESS' : 'FAILED';
   }
 
-  // The validate call. null: not tried yet. Existing consent has no consent call, so its running call is this one.
+  // The validate call. null: not tried yet.
   validateStatus(node: ICkycAuthNodeConfig): CallStatus | null {
-    if (!node.requiresTrigger && node.status === 'IN_PROGRESS') return 'CALLING';
     if (node.validateSuccess === null) return null;
     return node.validateSuccess ? 'SUCCESS' : 'FAILED';
   }
@@ -105,7 +98,7 @@ export class CkycConsentStatusComponent {
   }
 
   downloadData(node: ICkycAuthNodeConfig): void {
-    if (!this.canDownload(node) || this.isBusy()) return;
+    if (!this.canDownload(node)) return;
     this.authStore.validate().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 
@@ -115,7 +108,7 @@ export class CkycConsentStatusComponent {
   }
 
   triggerNode(node: ICkycAuthNodeConfig): void {
-    if (!this.canTrigger(node) || this.isBusy()) return;
+    if (!this.canTrigger(node)) return;
     this.authStore.triggerAwaitingNode().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
   }
 }

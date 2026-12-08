@@ -6,7 +6,7 @@ import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { finalize, interval, Subscription, tap } from 'rxjs';
+import { interval, Subscription, tap } from 'rxjs';
 import { CkycAuthStateService } from '../services/ckyc-auth-state.service';
 import { AuthenticationMode } from '../constants/ckyc-onboarding.constants';
 import { CkycConsentStatusComponent } from '../ckyc-consent-status/ckyc-consent-status.component';
@@ -48,7 +48,6 @@ export class CkycStepOtpComponent {
   private readonly destroyRef = inject(DestroyRef);
   // Seconds until Resend OTP opens. Only a resend timer: the OTP does not expire here and can be verified at any time.
   readonly countdown = signal(0);
-  readonly isSubmitting = signal<boolean>(false);
   readonly otpIdentifierEnum = OtpIdentifierEnum;
   // The OTP node of the auth queue: send status and resend count (limit from AUTH_CONFIG).
   readonly otpNode = computed(
@@ -108,16 +107,11 @@ export class CkycStepOtpComponent {
   }
 
   submit(): void {
-    if (
-      this.otpControl.invalid ||
-      this.radioControl.invalid ||
-      this.isSubmitting()
-    ) {
+    if (this.otpControl.invalid || this.radioControl.invalid) {
       this.otpControl.markAsTouched();
       this.radioControl.markAsTouched();
       return;
     }
-    this.isSubmitting.set(true);
     this.ckycAuthState
       .validate(this.otpControl.value, this.radioControl.value ?? undefined)
       .pipe(
@@ -128,7 +122,6 @@ export class CkycStepOtpComponent {
             this.otpControl.disable({ emitEvent: false });
           }
         }),
-        finalize(() => this.isSubmitting.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe();
@@ -138,8 +131,7 @@ export class CkycStepOtpComponent {
     this.ckycAuthState.cancelConsentFlow();
   }
   resend(): void {
-    // Not while a call is running: a second tap would send a second OTP and count two resends.
-    if (this.isSubmitting() || this.noResendsLeft() || this.ckycAuthState.isBusy()) return;
+    if (this.noResendsLeft()) return;
     this.ckycAuthState
       .resendOtp()
       .pipe(takeUntilDestroyed(this.destroyRef))

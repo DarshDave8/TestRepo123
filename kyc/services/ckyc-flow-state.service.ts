@@ -11,8 +11,8 @@ import {
   CkycSearchOption,
   SearchAttemptedPhase, // used by the DV auto-submit in loadEnquiries()
 } from '../constants/ckyc-onboarding.constants';
-import { backendErrorMessage, ckycErrorMessage } from '../utils/ckyc-error.util';
 import { SnackbarService } from 'src/app/shared/service/snackbar.service';
+import type { IResponse } from 'src/app/models/base-response.model';
 import { CkycStepManager } from '../ckyc-step-manager';
 import {
   CkycEnquiryGroups,
@@ -147,11 +147,11 @@ export class CkycFlowStateService {
       // Submit only after the update succeeded; a refused update used to fail silently.
       switchMap((res) => {
         if (res?.success) return this.submitCkyc();
-        this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED));
+        this.snackbar.error(res?.messages?.join(' ') || CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED);
         return of(false);
       }),
-      catchError((error) => {
-        this.snackbar.error(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED));
+      catchError(() => {
+        this.snackbar.error(CKYC_ERROR_MESSAGES.UPDATE_ENQUIRY_FAILED);
         return of(false);
       }),
       takeUntil(this.reset$),
@@ -183,11 +183,11 @@ export class CkycFlowStateService {
           return true;
         }
         // Refused (top level or body): show why. A top-level refusal used to fail silently.
-        this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
+        this.snackbar.error(res?.messages?.join(' ') || CKYC_ERROR_MESSAGES.SUBMIT_FAILED);
         return false;
       }),
-      catchError((error) => {
-        this.snackbar.error(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SUBMIT_FAILED));
+      catchError(() => {
+        this.snackbar.error(CKYC_ERROR_MESSAGES.SUBMIT_FAILED);
         return of(false);
       }),
       takeUntil(this.reset$),
@@ -230,11 +230,11 @@ export class CkycFlowStateService {
               }
             }
           } else {
-            this.historyError.set(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
+            this.historyError.set(response?.messages?.join(' ') || CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED);
           }
         },
-        error: (error) => {
-          this.historyError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED));
+        error: () => {
+          this.historyError.set(CKYC_ERROR_MESSAGES.HISTORY_LOAD_FAILED);
         },
       });
   }
@@ -261,11 +261,11 @@ export class CkycFlowStateService {
             this.stepManager.goTo('enquiryReceived');
             this.loadEnquiries();
           } else {
-            this.enquiryError.set(ckycErrorMessage(response, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
+            this.enquiryError.set(response?.messages?.join(' ') || CKYC_ERROR_MESSAGES.SEARCH_FAILED);
           }
         },
-        error: (error) => {
-          this.enquiryError.set(ckycErrorMessage(error, CKYC_ERROR_MESSAGES.SEARCH_FAILED));
+        error: () => {
+          this.enquiryError.set(CKYC_ERROR_MESSAGES.SEARCH_FAILED);
         },
       });
   }
@@ -279,9 +279,8 @@ export class CkycFlowStateService {
   }
 
   // Backend message of a successful call, when it sends one.
-  private showInfo(response: unknown): void {
-    const message = backendErrorMessage(response);
-    if (message) this.snackbar.info(message);
+  private showInfo(response: IResponse): void {
+    if (response.messages?.length) this.snackbar.info(response.messages.join(' '));
   }
 
   // null (cleared) shows nothing. untracked: the snackbar call must not make the effect depend on other signals.

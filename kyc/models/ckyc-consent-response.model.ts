@@ -29,16 +29,14 @@ export interface IValidateConsentResponse extends IResponse {
   body: ICustomerBasicDetails;
 }
 // DV submit (commit 9689250e).
-export interface IUpdateEnquiryResponse {
+export interface IUpdateEnquiryResponse extends IResponse {
   body: IUpdateEnquiryResponseBody;
-  success: boolean;
 }
 export interface IUpdateEnquiryResponseBody {
   enquiries: IUpdateEnquiry[];
 }
-export interface ISubmitCkycResponse {
+export interface ISubmitCkycResponse extends IResponse {
   body: ISubmitCkycResponseBody;
-  success: boolean;
 }
 export interface ISubmitCkycResponseBody {
   attemptId: string;

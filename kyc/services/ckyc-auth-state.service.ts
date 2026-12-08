@@ -13,8 +13,8 @@ import {
   ModeConfiguration,
   SearchAttemptedPhase,
 } from '../constants/ckyc-onboarding.constants';
-import { backendErrorMessage, ckycErrorMessage } from '../utils/ckyc-error.util';
 import { SnackbarService } from 'src/app/shared/service/snackbar.service';
+import type { IResponse } from 'src/app/models/base-response.model';
 import {
   AuthDomainState,
   ICkycAuthNodeConfig,
@@ -148,7 +148,7 @@ export class CkycAuthStateService {
       .pipe(
         tap((res) => {
           if (!res?.success) {
-            this.snackbar.error(ckycErrorMessage(res, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED));
+            this.snackbar.error(res?.messages?.join(' ') || CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
             this.ckycSharedStateService.setManualVerificationEnabled(true);
             return;
           }
@@ -162,8 +162,8 @@ export class CkycAuthStateService {
           this.authState.update((s) => ({ ...s, attemptId: res.body.attemptId }));
         }),
         map((res) => Boolean(res?.success)),
-        catchError((err) => {
-          this.snackbar.error(ckycErrorMessage(err, CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED));
+        catchError(() => {
+          this.snackbar.error(CKYC_ERROR_MESSAGES.AUTH_MODES_LOAD_FAILED);
           return of(false);
         }),
         finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
@@ -274,7 +274,7 @@ export class CkycAuthStateService {
           this.otpState.update((s) => ({ ...s, lastAttemptedAt: Number.isFinite(timestamp) ? timestamp : null }));
         }
         if (!response?.success) {
-          this.onTriggerFailure(node.id, ckycErrorMessage(response, CKYC_ERROR_MESSAGES.CONSENT_TRIGGER_FAILED(node.label)));
+          this.onTriggerFailure(node.id, response?.messages?.join(' ') || CKYC_ERROR_MESSAGES.CONSENT_TRIGGER_FAILED(node.label));
           return false;
         }
         this.showInfo(response);
@@ -286,7 +286,7 @@ export class CkycAuthStateService {
           const timestamp = Date.parse(error?.error?.body?.timeStamp ?? '');
           this.otpState.update((s) => ({ ...s, lastAttemptedAt: Number.isFinite(timestamp) ? timestamp : null }));
         }
-        this.onTriggerFailure(node.id, ckycErrorMessage(error, CKYC_ERROR_MESSAGES.CONSENT_TRIGGER_FAILED(node.label)));
+        this.onTriggerFailure(node.id, CKYC_ERROR_MESSAGES.CONSENT_TRIGGER_FAILED(node.label));
         return of(false);
       }),
       finalize(() => {
@@ -365,7 +365,7 @@ export class CkycAuthStateService {
     }).pipe(
       map((response) => {
         if (!response?.success) {
-          return this.onValidateFailure(node.id, ckycErrorMessage(response, validateFallback));
+          return this.onValidateFailure(node.id, response?.messages?.join(' ') || validateFallback);
         }
         this.showInfo(response);
         this.updateNode(node.id, { validateSuccess: true, lastError: null });
@@ -375,7 +375,7 @@ export class CkycAuthStateService {
         this.flow.emitValidatedDetails(response.body);
         return true;
       }),
-      catchError((error) => of(this.onValidateFailure(node.id, ckycErrorMessage(error, validateFallback)))),
+      catchError(() => of(this.onValidateFailure(node.id, validateFallback))),
       finalize(() => this.authState.update((s) => ({ ...s, loading: false }))),
       takeUntil(this.cancelConsent$),
     );
@@ -605,9 +605,8 @@ export class CkycAuthStateService {
   /**
    * Shows the backend's message from a successful call, if there is one.
    */
-  private showInfo(response: unknown): void {
-    const message = backendErrorMessage(response);
-    if (message) this.snackbar.info(message);
+  private showInfo(response: IResponse): void {
+    if (response.messages?.length) this.snackbar.info(response.messages.join(' '));
   }
 
   /**

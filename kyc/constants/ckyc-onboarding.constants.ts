@@ -195,7 +195,7 @@ export const RELATED_PERSON_RELATION_OPTIONS = [
 
 // ---- Errors ----
 // Every CKYC error is shown in the app snackbar (SnackbarService.error), by the CKYC state services.
-// Our messages, used only when the backend sends no message of its own (see utils/ckyc-error.util.ts).
+// Our messages, used when the backend sends no `messages` of its own, and on HTTP errors.
 export const CKYC_ERROR_MESSAGES = {
   TRIGGER_ENQUIRIES_FAILED: 'We could not run the CKYC enquiries. Please retrigger them.',
   SEARCH_FAILED: 'We could not complete the CKYC search. Please try again.',

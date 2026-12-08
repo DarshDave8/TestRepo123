@@ -53,7 +53,15 @@ export class CkycDvFlowComponent implements OnChanges {
   readonly sendIcon = sendIcon;
   readonly checkCircleIcon = checkCircleIcon;
   // TODO(confirm): approver name and time come from the lead / API; null shows the "pending" message.
-  readonly approval: { approvedBy: string; approvedAt: string } | null = null;
+  readonly approval = signal<{ approvedBy: string; approvedAt: string } | null>(null);
+  // First letters of the approver's first and last name, for the avatar circle ("Ravi Kumar Shah" -> "RS").
+  readonly approverInitials = computed(() => {
+    const parts = (this.approval()?.approvedBy ?? '').trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return '';
+    const first = parts[0][0];
+    const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+    return (first + last).toUpperCase();
+  });
   leadDetails = input<ILeadDetails>();
   searchAttemptedPhase = input<SearchAttemptedPhase>();
   isEditable = input<boolean>();

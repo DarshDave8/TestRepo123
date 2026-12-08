@@ -127,25 +127,27 @@ export interface CkycBusinessError {
   messages: string;
 }
 
-// auth related UI model
+// Auth state read by the CKYC auth screens (see CkycAuthStateService).
 export interface AuthDomainState {
-  loading: boolean; // modes loading or a validate call running
-  attemptId: string | null; // may be it will be replaced with attemptid
+  loading: boolean; // true while the modes call or a validate call is running
+  attemptId: string | null; // backend id for this auth attempt; every trigger / validate call sends it
 }
 
-// OTP send state and the channels the OTP can go to. Attempt counts live on the OTP node of the auth queue.
+// OTP card state and the channels the OTP can go to. Resend counts live on the OTP node of the auth queue.
 export interface OtpDomainState {
-  generated: boolean;
-  expiresAt: number | null;
-  lastAttemptedAt: number | null;
+  generated: boolean; // an OTP was sent successfully
+  expiresAt: number | null; // ms timestamp when "Resend OTP" opens (resend timer only, not an OTP expiry)
+  lastAttemptedAt: number | null; // backend time of the last send, shown as "Last OTP attempt"
   hasMobileNumber?: boolean; // INFERRED from screenshot usage
   hasEmailAddress?: boolean; // INFERRED from screenshot usage
   successMessage: string | null; // trigger-consent messages of the last OTP send, shown as a banner on the OTP screen
 }
 
 // ---- CKYC auth queue ----
-// One node per consent call the flow may make (mode + factor), in fallback order.
-// Which nodes exist, their order and their limits come from AUTH_CONFIG; a node only records what happened.
+// A "node" = one way we can try to get consent: a mode (OTP / FACEAUTH / MANUAL / CONSENT_AVAILABLE) plus, for
+// FACEAUTH and MANUAL, a factor (DOB / RELATION / BIRTHYEARPINCODE). E.g. FACEAUTH_DOB. The queue lists them in
+// fallback order. AUTH_CONFIG decides which nodes exist, their order and limits; a node records what happened.
+// Status: PENDING = not sent, IN_PROGRESS = call running, SUCCESS = sent (ready to validate), FAILED = call failed.
 
 export type AuthNodeStatus = 'PENDING' | 'IN_PROGRESS' | 'SUCCESS' | 'FAILED';
 

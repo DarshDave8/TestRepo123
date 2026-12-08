@@ -84,8 +84,32 @@
   leadDetails()?.customerProfile?.profileProvider === "CKYC" ||
   leadDetails()?.customerProfile?.profileProvider === "AADHAAR"
 ) {
-  <div class="dv-flow__ckyc-number">
-    <span class="dv-flow__label">CKYC number</span>
-    <span class="dv-flow__value">{{ leadDetails()?.customerProfile?.ckycDetails?.ckycNumber ?? "Not available" }}</span>
-  </div>
+  @if (approval; as approval) {
+    <div class="dv-flow__summary">
+      <div class="dv-flow__ckyc-number">
+        <span class="dv-flow__label">CKYC number</span>
+        <span class="dv-flow__value">{{ leadDetails()?.customerProfile?.ckycDetails?.ckycNumber ?? "Not available" }}</span>
+      </div>
+      <div class="dv-flow__approval-history">
+        <span class="dv-flow__approval-badge">
+          <fa-icon class="dv-flow__approval-icon" [icon]="checkCircleIcon" aria-hidden="true" />Approved by
+        </span>
+        <dl class="dv-flow__approval-details">
+          <div class="dv-flow__approval-item">
+            <dt class="dv-flow__approval-label">Name</dt>
+            <dd class="dv-flow__approval-value">{{ approval.approvedBy }}</dd>
+          </div>
+          <div class="dv-flow__approval-item">
+            <dt class="dv-flow__approval-label">At</dt>
+            <dd class="dv-flow__approval-value">{{ approval.approvedAt }}</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  } @else {
+    <p class="dv-flow__pending" role="status">
+      <fa-icon class="dv-flow__pending-icon" [icon]="infoIcon" aria-hidden="true" />
+      CKYC verification is pending for this user. Please complete.
+    </p>
+  }
 }

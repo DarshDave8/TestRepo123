@@ -28,7 +28,7 @@ import { CkycConsentOverviewComponent } from '../ckyc-consent-overview/ckyc-cons
 import { CkycOnboardingComponent } from '../ckyc-onboarding.component';
 import { CkycValidatedCardComponent } from './ckyc-validated-card/ckyc-validated-card.component';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
-import { infoIcon, sendIcon } from 'src/app/constants/icons.constants';
+import { checkCircleIcon, infoIcon, sendIcon } from 'src/app/constants/icons.constants';
 import { CkycAuthStateService } from '../services/ckyc-auth-state.service';
 import { CkycFlowStateService } from '../services/ckyc-flow-state.service';
 import { CkycSharedStateService } from '../services/ckyc-shared-state.service';
@@ -51,6 +51,9 @@ import { ICkycEnquiryListResponseBody } from '../models/ckyc-search-response.mod
 export class CkycDvFlowComponent implements OnChanges {
   readonly infoIcon = infoIcon;
   readonly sendIcon = sendIcon;
+  readonly checkCircleIcon = checkCircleIcon;
+  // TODO(confirm): approver name and time come from the lead / API; null shows the "pending" message.
+  readonly approval: { approvedBy: string; approvedAt: string } | null = null;
   leadDetails = input<ILeadDetails>();
   searchAttemptedPhase = input<SearchAttemptedPhase>();
   isEditable = input<boolean>();

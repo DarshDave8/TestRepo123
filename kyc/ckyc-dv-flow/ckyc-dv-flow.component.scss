@@ -114,9 +114,109 @@
   overflow-wrap: anywhere;
 }
 
+// ---- CKYC / Aadhaar provider, approved: CKYC number on the left, "Approved by" on the right ----
+.dv-flow__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-4 t.$space-8;
+  padding: t.$space-4 t.$space-6;
+  border: 1px solid t.$border;
+  border-radius: t.$radius-md;
+  background: t.$surface;
+
+  // The summary card already has the border: the number block inside it is plain.
+  .dv-flow__ckyc-number {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+
+.dv-flow__approval-history {
+  display: grid;
+  justify-items: start;
+  gap: t.$space-2;
+  min-width: 0;
+  padding: t.$space-3 t.$space-4;
+  border-left: 3px solid t.$success;
+  border-radius: t.$radius-sm;
+  background: t.$surface-muted;
+}
+
+.dv-flow__approval-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: t.$space-1;
+  padding: 0.125rem t.$space-2;
+  border-radius: 999px;
+  background: t.$success-bg;
+  color: t.$success-text;
+  font-size: t.$font-xs;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dv-flow__approval-details {
+  display: grid;
+  gap: t.$space-1;
+  margin: 0;
+}
+
+.dv-flow__approval-item {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: t.$space-2;
+}
+
+.dv-flow__approval-label {
+  color: t.$text-muted;
+  font-size: t.$font-sm;
+  font-weight: 600;
+}
+
+.dv-flow__approval-value {
+  margin: 0;
+  color: t.$text;
+  font-size: t.$font-md;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+// ---- CKYC / Aadhaar provider, not approved yet ----
+.dv-flow__pending {
+  display: flex;
+  align-items: flex-start;
+  gap: t.$space-2;
+  margin: 0;
+  padding: t.$space-4 t.$space-6;
+  border: 1px solid t.$brand-blue-pale;
+  border-radius: t.$radius-md;
+  background: t.$brand-blue-pale;
+  color: t.$brand-purple;
+  font-size: t.$font-md;
+  font-weight: 500;
+}
+
+.dv-flow__pending-icon {
+  margin-top: 0.125rem;
+}
+
 @include t.phone {
   .dv-flow__ckyc-number {
     padding: t.$space-4;
+  }
+
+  .dv-flow__summary,
+  .dv-flow__pending {
+    padding: t.$space-4;
+  }
+
+  .dv-flow__approval-history {
+    width: 100%;
   }
 
   .dv-flow__submit {

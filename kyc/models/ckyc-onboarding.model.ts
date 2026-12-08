@@ -138,8 +138,8 @@ export interface OtpDomainState {
   generated: boolean; // an OTP was sent successfully
   expiresAt: number | null; // ms timestamp when "Resend OTP" opens (resend timer only, not an OTP expiry)
   lastAttemptedAt: number | null; // backend time of the last send, shown as "Last OTP attempt"
-  hasMobileNumber?: boolean; // INFERRED from screenshot usage
-  hasEmailAddress?: boolean; // INFERRED from screenshot usage
+  hasMobileNumber?: boolean; // customer has a mobile number to send the OTP to
+  hasEmailAddress?: boolean; // customer has an email address to send the OTP to
   successMessage: string | null; // trigger-consent messages of the last OTP send, shown as a banner on the OTP screen
 }
 

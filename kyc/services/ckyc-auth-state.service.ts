@@ -1,38 +1,3 @@
-/**
- * Screenshot transcription, compared with five additional photographs supplied on 2026-11-03; not a verified
- * application build.
- *
- * CKYC authentication, in short:
- * After the user picks a CKYC search result (a "match"), we must prove the customer agreed to share their CKYC
- * data. That proof is called "consent". This service runs that step.
- *
- * Words used in this file:
- * - Mode (AuthenticationMode): HOW the customer gives consent.
- *     OTP               = a one-time code sent to the customer's mobile / email; the user types it in.
- *     FACEAUTH          = face authentication (the customer's face is matched).
- *     MANUAL            = physical (in-person) authentication (backend value 'PHYSICAL').
- *     CONSENT_AVAILABLE = consent was already given earlier (backend value 'AUTO'); we just download the data.
- * - Factor (AuthFactor): the extra detail FACEAUTH and MANUAL are checked against.
- *     DOB = date of birth, RELATION = relation details, BIRTHYEARPINCODE = year of birth + pincode.
- *     OTP has no factor.
- * - Node: one mode + factor pair = one attempt we can make, e.g. FACEAUTH_DOB, MANUAL_RELATION or OTP.
- *   It also remembers what happened to that attempt (status, tries used, last error).
- * - Queue: the list of nodes for the current match, in fallback order (if one fails, try the next).
- * - Trigger: the "send consent request" call for a node (e.g. sends the OTP).
- * - Validate: the "check consent and download customer data" call (e.g. checks the OTP, or "Download Data").
- * - Method picker: in Digital Verification the user picks the mode + factor (radio buttons) instead of the
- *   queue picking for them. Such nodes are "selectable" and never fall back to another node.
- * - Phase: where CKYC is used. PROFILE_CREATION (OTP only, sent automatically) or DIGITAL_VERIFICATION (picker).
- *
- * How it flows:
- * 1. loadApplicableModes(): backend says which modes are allowed -> buildLinearQueue() makes the nodes.
- * 2. startQueue(): sends the first node, or waits for the user, or (picker) waits for a pick (triggerPickedNode()).
- * 3. A node goes: trigger -> validate. Failed calls use up the node's tries. When it has none left, the queue
- *    moves to the next node, or, for a picked node, stops (the user goes Back and picks again).
- * 4. Validate success -> customer details go to CkycFlowStateService.
- * 5. Nothing left to try -> manual verification is switched on.
- * Screens only read the signals below and call the public methods. They never call the API.
- */
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { defer, Observable, of, Subject } from 'rxjs';
 import { tap, catchError, finalize, map, takeUntil } from 'rxjs/operators';
@@ -61,15 +26,8 @@ import { CkycFlowStateService } from './ckyc-flow-state.service';
 import { CkycSharedStateService } from './ckyc-shared-state.service';
 import { OtpIdentifier } from '../models/ckyc-consent-request.model';
 
-/**
- * Clean auth state. resetAuth() puts it back so every match starts fresh.
- * attemptId: the backend's id for this whole auth attempt; every trigger / validate call must send it.
- */
 const INITIAL_AUTH_STATE: AuthDomainState = { loading: false, attemptId: null };
 
-/**
- * Clean OTP card state: was an OTP sent, when Resend opens, which channels exist, the "OTP sent" banner.
- */
 const INITIAL_OTP_STATE: OtpDomainState = {
   generated: false,
   expiresAt: null,
@@ -79,41 +37,19 @@ const INITIAL_OTP_STATE: OtpDomainState = {
   successMessage: null,
 };
 
-/**
- * Runs CKYC authentication for the selected match. See the overview at the top of this file.
- */
 @Injectable({ providedIn: 'root' })
 export class CkycAuthStateService {
   private readonly ckycSharedStateService = inject(CkycSharedStateService);
   private readonly ckycApi = inject(CkycOnboardingService);
   private readonly flow = inject(CkycFlowStateService);
-
-  /**
-   * Errors -> snackbar.error (backend text first, our CKYC_ERROR_MESSAGES if none).
-   * Backend success text -> snackbar.info.
-   */
   private readonly snackbar = inject(SnackbarService);
-
-  /**
-   * resetAuth() fires this to cancel every call this service started, including follow-up calls the queue makes
-   * on its own. Needed because a root service is never destroyed, so takeUntilDestroyed would never fire.
-   */
   private readonly cancelConsent$ = new Subject<void>();
 
-  /** Spinner flag + attemptId. */
   readonly authState = signal<AuthDomainState>(INITIAL_AUTH_STATE);
-
-  /** Everything the OTP card shows. */
   readonly otpState = signal<OtpDomainState>(INITIAL_OTP_STATE);
-
-  /** The queue: every node for this match, in fallback order. */
   private readonly _authNodes = signal<readonly ICkycAuthNodeConfig[]>([]);
   readonly authNodes = this._authNodes.asReadonly();
-
-  /** Position of the node we are working on. null = no queue, all nodes used up, or the picker is waiting. */
   private readonly _currentNodeIndex = signal<number | null>(null);
-
-  /** true while the method picker is open and nothing is picked yet. */
   private readonly _awaitingSelection = signal(false);
   readonly awaitingSelection = this._awaitingSelection.asReadonly();
 
@@ -418,8 +354,9 @@ export class CkycAuthStateService {
   /**
    * Full reset: cancels running calls, empties the queue, clears auth + OTP state.
    *
-   * The service lives for the whole app, so screens call this when they close; otherwise a late reply could
-   * change the next customer's state.
+   * - cancelConsent$ stops every call this service started, including follow-up calls the queue makes on its own.
+   *   A root service is never destroyed, so takeUntilDestroyed would never fire; this Subject is the teardown.
+   * - Screens call this when they close; otherwise a late reply could change the next customer's state.
    */
   resetAuth(): void {
     this.cancelConsent$.next();
@@ -428,11 +365,19 @@ export class CkycAuthStateService {
     this.otpState.set(INITIAL_OTP_STATE);
   }
 
-  // ---- Building the queue ----
-
   /**
-   * Turns AUTH_CONFIG[phase] into nodes, keeping its order (that order is the fallback order).
+   * Builds the auth queue: turns AUTH_CONFIG[phase] into nodes, keeping its order (that order is the fallback order).
    *
+   * Terms:
+   * - Mode = how the customer gives consent: OTP (code sent to mobile / email), FACEAUTH (face match),
+   *   MANUAL (physical, in-person; backend 'PHYSICAL'), CONSENT_AVAILABLE (consent already given; backend 'AUTO').
+   * - Factor = the detail FACEAUTH / MANUAL are checked against: DOB (date of birth), RELATION (relation details),
+   *   BIRTHYEARPINCODE (year of birth + pincode). OTP has no factor.
+   * - Node = one mode + factor pair = one attempt we can make (e.g. FACEAUTH_DOB, OTP). It also records what
+   *   happened to that attempt: status, tries used, last error.
+   * - Phase = PROFILE_CREATION (OTP, sent automatically) or DIGITAL_VERIFICATION (user picks in the method picker).
+   *
+   * Rules:
    * - Skip a mode that is disabled or that the backend did not allow.
    * - Mode without factors (OTP) -> one node.
    * - Mode with factors (FACEAUTH, MANUAL) -> one node per enabled factor, in order DOB, RELATION, BIRTHYEARPINCODE.
@@ -499,8 +444,6 @@ export class CkycAuthStateService {
     this._currentNodeIndex.set(null);
     this._awaitingSelection.set(false);
   }
-
-  // ---- Moving through the queue ----
 
   /**
    * Trigger worked: node is SUCCESS (now waiting for validate).

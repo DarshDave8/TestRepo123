@@ -65,6 +65,7 @@ export class CkycDvFlowComponent implements OnChanges {
   leadDetails = input<ILeadDetails>();
   searchAttemptedPhase = input<SearchAttemptedPhase>();
   isEditable = input<boolean>();
+  refreshRequest = input<number>(0);
   finalSubmitted = output<boolean>();
   isShowCkycFlow = signal<boolean>(false);
   readonly flowState = inject(CkycFlowStateService);
@@ -118,8 +119,11 @@ export class CkycDvFlowComponent implements OnChanges {
     });
   }
 
+  /** Reacts to new inputs: a new refreshRequest number starts the section over, a new lead sets up the CKYC flow. */
   ngOnChanges(changes: SimpleChanges): void {
-    if (changes['leadDetails'] && changes['leadDetails'].currentValue) {
+    if (changes['refreshRequest'] && !changes['refreshRequest'].firstChange) {
+      this.refresh();
+    } else if (changes['leadDetails'] && changes['leadDetails'].currentValue) {
       this.resolveCkycTrigger();
     }
     if (changes['isEditable'] && changes['isEditable'].currentValue) {
@@ -192,9 +196,9 @@ export class CkycDvFlowComponent implements OnChanges {
   /**
    * Starts the CKYC section over, as on a fresh visit to the screen: running calls stop, the CKYC services are
    * cleared, and every child screen is created again (so whatever it loads on start is loaded again).
-   * Called by the DV screen when approving returns isCkycSectionToBeRefreshed.
+   * Runs when the DV screen bumps the refreshRequest input after approving returns isCkycSectionToBeRefreshed.
    */
-  refresh(): void {
+  private refresh(): void {
     // The same clean-up as when the screen closes (see the constructor)...
     this.authService.resetAuth();
     this.flowState.reset();

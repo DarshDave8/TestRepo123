@@ -8,7 +8,8 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | --- | --- |
 | Run the project on Node 16 | Done |
 | Update Angular core and CLI from 12 to 13 | Done |
-| Remove the Internet Explorer download code | To do (code below) |
+| Remove the Internet Explorer download code | Done |
+| Fix the blank page (`FontAwesomeModule ... ɵmod`) | To do (section 3) |
 | Run the Angular 13 migrations | To do, unless the update already ran them |
 | Update Angular Material and CDK to 13 | To do |
 | Angular 14 to 22 | Not started |
@@ -70,7 +71,26 @@ if (blob.size > 0) {
 
 Save, check that the project compiles, and test one file download.
 
-## 3. Commit the Angular 13 update
+## 3. Fix the blank page
+
+**Error in the browser console:** `Type FontAwesomeModule does not have 'ɵmod' property`
+
+The installed Font Awesome package is in Angular's old library format. Angular 13 converts old libraries during the build, but it misses them in pnpm's default folder layout. The first command switches to a flat layout, like npm's, where the conversion works. The `pnpm add` line installs a Font Awesome version that needs no conversion.
+
+Stop the dev server first.
+
+```bat
+pnpm config set --location project nodeLinker hoisted
+rmdir /s /q node_modules
+rmdir /s /q .angular
+pnpm add @fortawesome/angular-fontawesome@0.10.2
+pnpm approve-builds --all
+pnpm ng serve
+```
+
+Angular 16 removes that conversion, so any other old libraries must be updated before then.
+
+## 4. Commit the Angular 13 update
 
 Stop the dev server with Ctrl+C first. `.angular` is only a build cache, so it is safe to delete.
 
@@ -82,7 +102,7 @@ git add -A
 git commit -m "Upgrade to Angular 13"
 ```
 
-## 4. Run the Angular 13 migrations
+## 5. Run the Angular 13 migrations
 
 Skip this if the update printed "Executing migrations" and finished without a `Cannot find module` error.
 
@@ -97,7 +117,7 @@ git commit -m "Angular 13 core migrations"
 
 "Nothing to commit" is fine here.
 
-## 5. Update Angular Material to 13
+## 6. Update Angular Material to 13
 
 ```bat
 pnpm ng update @angular/material@13 @angular/cdk@13 @angular/material-moment-adapter@13
@@ -135,7 +155,8 @@ set NG_DISABLE_VERSION_CHECK=
 | `ERR_PNPM_IGNORED_BUILDS` | pnpm blocks package build scripts | `pnpm approve-builds --all` |
 | `must NOT have additional properties(cli,packageManager)` | Comma typed instead of a dot | `pnpm ng config cli.packageManager pnpm` |
 | `The Angular CLI requires a minimum Node.js version of v22.22.3` | Angular 12 downloaded the newest CLI | `set NG_DISABLE_VERSION_CHECK=1`, stay on Node 16 |
-| `Cannot find module ... @angular-devkit/schematics` | Expected with pnpm: packages update, migrations do not run | Do steps 3 and 4 |
-| `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do step 2 |
+| `Cannot find module ... @angular-devkit/schematics` | Expected with pnpm: packages update, migrations do not run | Do sections 4 and 5 |
+| `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do section 2 |
+| `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |
 
 The Angular 13 commands were tested on a small sample app, not on the real project.

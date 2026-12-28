@@ -10,9 +10,9 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Update Angular core and CLI from 12 to 13 | Done |
 | Remove the Internet Explorer download code | Done |
 | Fix the blank page (`FontAwesomeModule ... ɵmod`) | Done, the app runs cleanly on Angular 13 |
-| Run the Angular 13 migrations | To do (section 5) |
+| Run the Angular 13 migrations | CLI done, core in section 5 |
 | Update Angular Material and CDK to 13 | Done |
-| Update PrimeNG and ngx-spinner to 13 | Next (section 7) |
+| Update PrimeNG, ngx-spinner and ngx-webstorage to 13 | Next (section 7) |
 | Angular 14 | After that (section 8) |
 | Angular 15 to 22 | Not started |
 
@@ -138,14 +138,14 @@ git commit -m "Upgrade Angular Material to 13"
 
 If pnpm says `failed to rename staging directory`, Windows had a folder locked. Close VS Code, delete `node_modules` and run the command again. If it keeps failing, go back to the default layout with `pnpm config delete --location project nodeLinker`.
 
-## 7. Update PrimeNG and ngx-spinner to 13
+## 7. Update PrimeNG, ngx-spinner and ngx-webstorage to 13
 
 **Error when updating to 14:** `Incompatible peer dependencies found`, naming `ngx-spinner` and `primeng`
 
-Both were still on their Angular 12 versions. Bring them to 13 first. Do not use `--force`.
+Both were still on their Angular 12 versions. `ngx-webstorage` is also in the old library format. Bring all three to their Angular 13 versions first. Do not use `--force`.
 
 ```bat
-pnpm add ngx-spinner@13.1.1 primeng@13.4.1 primeicons@5.0.0
+pnpm add ngx-spinner@13.1.1 primeng@13.4.1 primeicons@5.0.0 ngx-webstorage@9.0.0
 pnpm ng build
 pnpm ng serve
 ```
@@ -154,7 +154,7 @@ Check the pages that use PrimeNG tables, dropdowns, calendars and dialogs. If th
 
 ```bat
 git add -A
-git commit -m "Upgrade PrimeNG and ngx-spinner to 13"
+git commit -m "Upgrade PrimeNG, ngx-spinner and ngx-webstorage to 13"
 ```
 
 ## 8. Update to Angular 14
@@ -163,7 +163,7 @@ Stay on Node 16. Start only when `git status` is clean and `pnpm ng version` sho
 
 ```bat
 set NG_DISABLE_VERSION_CHECK=
-pnpm ng update @angular/core@14 @angular/cli@14 ngx-spinner@14 primeng@14
+pnpm ng update @angular/core@14 @angular/cli@14 ngx-spinner@14 primeng@14 ngx-webstorage@10
 pnpm approve-builds --all
 git add -A
 git commit -m "Upgrade to Angular 14"
@@ -201,6 +201,7 @@ Go up one major version at a time. Build and commit after each one.
 | `Cannot find module ... @angular-devkit/schematics` | Expected with pnpm: packages update, migrations do not run | Do sections 4 and 5 |
 | `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do section 2 |
 | `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |
+| `Tried to write ... __ivy_ngcc_bak ... already exists` | An old-format library was converted twice, after `pnpm add` | Update the library it names. If there is no newer version, delete `node_modules` and run `pnpm install` |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
 The Angular 13 and 14 commands were tested on a small sample app, not on the real project.

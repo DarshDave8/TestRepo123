@@ -182,6 +182,22 @@ git add -A
 git commit -m "Upgrade Material and Font Awesome for Angular 14"
 ```
 
+**If the Material update fails with `failed to rename staging directory`:** `package.json` is already updated, only the install failed. By this point no old-format libraries are left, so go back to pnpm's normal layout, reinstall, and run the skipped code changes. Close VS Code first.
+
+```bat
+pnpm config delete --location project nodeLinker
+rmdir /s /q node_modules
+pnpm add @fortawesome/angular-fontawesome@0.11.1
+pnpm approve-builds --all
+git add -A
+git commit -m "Upgrade Material and Font Awesome to 14"
+set NG_DISABLE_VERSION_CHECK=1
+pnpm ng update @angular/cdk --migrate-only --from=13 --to=14
+pnpm ng update @angular/material --migrate-only --from=13 --to=14
+set NG_DISABLE_VERSION_CHECK=
+pnpm ng build
+```
+
 ## 9. Update to Angular 15
 
 Stay on Node 16. Start only when Angular 14 works and `git status` is clean.
@@ -227,6 +243,7 @@ Go up one major version at a time. Build and commit after each one.
 | `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do section 2 |
 | `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |
 | `Tried to write ... __ivy_ngcc_bak ... already exists` | An old-format library was converted twice, after `pnpm add` | Update the library it names. If there is no newer version, delete `node_modules` and run `pnpm install` |
+| `failed to rename staging directory` | Windows had a folder locked during install | Close VS Code, delete `node_modules`, install again. See the end of section 8 |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
 The Angular 13 to 15 commands were tested on a small sample app, not on the real project.

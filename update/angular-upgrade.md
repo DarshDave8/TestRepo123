@@ -10,11 +10,13 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Update Angular core and CLI from 12 to 13 | Done |
 | Remove the Internet Explorer download code | Done |
 | Fix the blank page (`FontAwesomeModule ... ɵmod`) | Done, the app runs cleanly on Angular 13 |
-| Run the Angular 13 migrations | CLI done, core in section 5 |
+| Run the Angular 13 migrations | Done |
 | Update Angular Material and CDK to 13 | Done |
-| Update PrimeNG, ngx-spinner and ngx-webstorage to 13 | Next (section 7) |
-| Angular 14 | After that (section 8) |
-| Angular 15 to 22 | Not started |
+| Update PrimeNG, ngx-spinner and ngx-webstorage to 13 | Done |
+| Angular 14 core, CLI, PrimeNG, ngx-spinner, ngx-webstorage | Done |
+| Angular 14 Material and Font Awesome | Next (rest of section 8) |
+| Angular 15 | After that (section 9) |
+| Angular 16 to 22 | Not started |
 
 ## 1. Set up each new cmd window
 
@@ -180,6 +182,29 @@ git add -A
 git commit -m "Upgrade Material and Font Awesome for Angular 14"
 ```
 
+## 9. Update to Angular 15
+
+Stay on Node 16. Start only when Angular 14 works and `git status` is clean.
+
+```bat
+pnpm ng update @angular/core@15 @angular/cli@15 ngx-spinner@15 primeng@15 ngx-webstorage@11 @fortawesome/angular-fontawesome@0.12
+pnpm approve-builds --all
+git add -A
+git commit -m "Upgrade to Angular 15"
+pnpm ng update @angular/material@15 @angular/cdk@15 @angular/material-moment-adapter@15
+pnpm ng build
+pnpm ng serve
+```
+
+Material 15 redesigned its components. The update switches your imports to `legacy-...` versions so the app keeps its current look. Angular Material 17 removes those legacy versions, so they must be replaced before then.
+
+If the app works, stop the server and commit:
+
+```bat
+git add -A
+git commit -m "Upgrade Angular Material to 15"
+```
+
 ## Node version for each Angular version
 
 Go up one major version at a time. Build and commit after each one.
@@ -204,4 +229,4 @@ Go up one major version at a time. Build and commit after each one.
 | `Tried to write ... __ivy_ngcc_bak ... already exists` | An old-format library was converted twice, after `pnpm add` | Update the library it names. If there is no newer version, delete `node_modules` and run `pnpm install` |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
-The Angular 13 and 14 commands were tested on a small sample app, not on the real project.
+The Angular 13 to 15 commands were tested on a small sample app, not on the real project.

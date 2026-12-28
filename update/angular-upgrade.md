@@ -27,7 +27,7 @@ node -v
 pnpm -v
 ```
 
-`node -v` must show 16.x. The `NG_DISABLE_VERSION_CHECK` line is needed for the 12 to 13 update only. Without it, Angular 12 downloads the newest CLI, which refuses to run on Node 16.
+`node -v` must show 16.x. The `NG_DISABLE_VERSION_CHECK` line is needed for all the Angular 13 steps (sections 4 to 7). Section 8 clears it. Without it, Angular downloads the newest CLI, which refuses to run on Node 16.
 
 ## 2. Code change: remove the Internet Explorer download code
 
@@ -108,7 +108,10 @@ git commit -m "Upgrade to Angular 13"
 
 Skip this if the update printed "Executing migrations" and finished without a `Cannot find module` error.
 
+The first line is required. Without it, the command downloads the newest CLI, which refuses to run on Node 16.
+
 ```bat
+set NG_DISABLE_VERSION_CHECK=1
 pnpm ng update @angular/cli --migrate-only --from=12 --to=13
 git add -A
 git commit -m "Angular 13 CLI migrations"
@@ -194,7 +197,7 @@ Go up one major version at a time. Build and commit after each one.
 | `Repository is not clean` | Uncommitted files | Commit, then run the update again |
 | `ERR_PNPM_IGNORED_BUILDS` | pnpm blocks package build scripts | `pnpm approve-builds --all` |
 | `must NOT have additional properties(cli,packageManager)` | Comma typed instead of a dot | `pnpm ng config cli.packageManager pnpm` |
-| `The Angular CLI requires a minimum Node.js version of v22.22.3` | Angular 12 downloaded the newest CLI | `set NG_DISABLE_VERSION_CHECK=1`, stay on Node 16 |
+| `The Angular CLI requires a minimum Node.js version of v22.22.3` | Angular downloaded the newest CLI | `set NG_DISABLE_VERSION_CHECK=1`, stay on Node 16 |
 | `Cannot find module ... @angular-devkit/schematics` | Expected with pnpm: packages update, migrations do not run | Do sections 4 and 5 |
 | `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do section 2 |
 | `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |

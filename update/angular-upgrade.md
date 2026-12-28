@@ -9,10 +9,11 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Run the project on Node 16 | Done |
 | Update Angular core and CLI from 12 to 13 | Done |
 | Remove the Internet Explorer download code | Done |
-| Fix the blank page (`FontAwesomeModule ... ɵmod`) | To do (section 3) |
-| Run the Angular 13 migrations | To do, unless the update already ran them |
-| Update Angular Material and CDK to 13 | To do |
-| Angular 14 to 22 | Not started |
+| Fix the blank page (`FontAwesomeModule ... ɵmod`) | Done, the app runs cleanly on Angular 13 |
+| Run the Angular 13 migrations | Check (section 5) |
+| Update Angular Material and CDK to 13 | Check (section 6) |
+| Angular 14 | Next (section 7) |
+| Angular 15 to 22 | Not started |
 
 ## 1. Set up each new cmd window
 
@@ -131,6 +132,31 @@ git add -A
 git commit -m "Upgrade Angular Material to 13"
 ```
 
+If pnpm says `failed to rename staging directory`, Windows had a folder locked. Close VS Code, delete `node_modules` and run the command again. If it keeps failing, go back to the default layout with `pnpm config delete --location project nodeLinker`.
+
+## 7. Update to Angular 14
+
+Stay on Node 16. Start only when `git status` is clean and `pnpm ng version` shows Angular and Material 13.
+
+```bat
+set NG_DISABLE_VERSION_CHECK=
+pnpm ng update @angular/core@14 @angular/cli@14
+pnpm approve-builds --all
+git add -A
+git commit -m "Upgrade to Angular 14"
+pnpm ng update @angular/material@14 @angular/cdk@14 @angular/material-moment-adapter@14
+pnpm add @fortawesome/angular-fontawesome@0.11.1
+pnpm ng build
+pnpm ng serve
+```
+
+If the app works, stop the server and commit:
+
+```bat
+git add -A
+git commit -m "Upgrade Material and Font Awesome for Angular 14"
+```
+
 ## Node version for each Angular version
 
 Go up one major version at a time. Build and commit after each one.
@@ -140,12 +166,6 @@ Go up one major version at a time. Build and commit after each one.
 | 13 to 15 | 16.20.2 |
 | 16 to 19 | 18.19.1 or later 18.x |
 | 20 to 22 | 22.22.3 or later 22.x |
-
-Before starting Angular 14, clear the setting from step 1:
-
-```bat
-set NG_DISABLE_VERSION_CHECK=
-```
 
 ## Errors seen so far
 
@@ -159,4 +179,4 @@ set NG_DISABLE_VERSION_CHECK=
 | `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do section 2 |
 | `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |
 
-The Angular 13 commands were tested on a small sample app, not on the real project.
+The Angular 13 and 14 commands were tested on a small sample app, not on the real project.

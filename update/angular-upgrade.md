@@ -251,7 +251,7 @@ $theme: mat.define-light-theme((
 @include mat.legacy-typography-hierarchy($typography);
 ```
 
-Then replace each `prebuilt-themes/indigo-pink.css` line in the `styles` lists of `angular.json` with `"src/material-theme.scss"`, and restart `pnpm start`.
+Then replace each `prebuilt-themes/indigo-pink.css` line in the `styles` lists of `angular.json` with `"src/material-theme.scss"`. If the entry has the form `"input": "...indigo-pink.css"`, change only the path. Then restart `pnpm start`.
 
 Material 15 redesigned its components. The update switches your imports to `legacy-...` versions so the app keeps its current look. Angular Material 17 removes those legacy versions, so they must be replaced before then.
 

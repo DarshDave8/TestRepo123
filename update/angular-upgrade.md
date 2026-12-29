@@ -266,35 +266,7 @@ git commit -m "Upgrade Angular Material to 15"
 
 ## 10. Update to Angular 16
 
-This works on Node 18.10 or later (18.x). Start only when Angular 15 works, `git status` is clean and VS Code is closed. Open a new cmd window, go to the project folder and run:
-
-```bat
-set "PATH=C:\path\to\node18;%PATH%"
-set RAYON_NUM_THREADS=1
-set NG_DISABLE_VERSION_CHECK=
-node -v
-```
-
-`node -v` must show 18.10 or later. Then:
-
-```bat
-pnpm ng update @angular/core@16 @angular/cli@16 ngx-spinner@16 primeng@16 ngx-webstorage@12 @fortawesome/angular-fontawesome@0.13
-pnpm approve-builds --all
-git add -A
-git commit -m "Upgrade to Angular 16"
-pnpm ng update @angular/material@16 @angular/cdk@16 @angular/material-moment-adapter@16 ng2-charts@5
-pnpm ng build
-pnpm ng serve
-```
-
-Do not add `ng2-charts@5` to the first update. It needs CDK 16, so the update fails with `Incompatible peer dependencies found`.
-
-If the app works, stop the server and commit:
-
-```bat
-git add -A
-git commit -m "Upgrade Material and ng2-charts for Angular 16"
-```
+The steps are in their own file: [angular-16.md](angular-16.md).
 
 ## Node version for each Angular version
 

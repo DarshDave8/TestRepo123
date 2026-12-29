@@ -146,6 +146,7 @@ git commit -m "Upgrade Material and ng2-charts for Angular 17"
 
 | Problem | What to do |
 | --- | --- |
+| `UNKNOWN: unknown error, open ... .angular\cache` | Another program is holding the build cache. Stop other builds, close editors, run `rmdir /s /q .angular` and build again. If it returns, run `node node_modules\@angular\cli\bin\ng.js cache disable` |
 | `failed to rename staging directory`, or `Cannot find module ... ng.js` after it | Close all editors, set `RAYON_NUM_THREADS=1`, run `pnpm install` until it finishes, then run the commands below |
 | `ng2-charts has no exported member NgChartsModule` | Do section 5 |
 | `Cannot find module 'chart.js/dist/types/utils'` | Run `pnpm add chart.js@4` |

@@ -75,7 +75,7 @@ Add this to `providers`:
 providePrimeNG({ theme: { preset: Aura, options: { darkModeSelector: false } } }),
 ```
 
-`darkModeSelector: false` keeps the app light even when the PC uses dark mode. Other themes are `lara`, `nora` and `material`: change `aura` in the import path to use one.
+`darkModeSelector: false` keeps the app light even when the PC uses dark mode. Other themes are `lara`, `nora` and `material`: change `aura` in the import path to use one. If the app used an old `md-...` theme, such as `md-light-indigo`, `material` is the closest match.
 
 The update also adds `standalone: false` to your components. That is expected.
 
@@ -104,6 +104,7 @@ Custom CSS that uses PrimeNG classes such as `.p-dropdown` may need changes. Dep
 
 | Problem | What to do |
 | --- | --- |
+| `UNKNOWN: unknown error, open ... .angular\cache` | Another program is holding the build cache. Stop other builds, close editors, run `rmdir /s /q .angular` and build again. If it returns, run `node node_modules\@angular\cli\bin\ng.js cache disable` |
 | `failed to rename staging directory` | Close all editors, check that `RAYON_NUM_THREADS=1` is set, then run `pnpm install` again until it finishes. Do not delete `node_modules`. Then run the two commands below |
 | `Cannot find module ... ng.js` | The install did not finish. Same fix as above |
 | `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |

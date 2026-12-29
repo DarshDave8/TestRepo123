@@ -16,7 +16,7 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Angular 14 core, CLI, PrimeNG, ngx-spinner, ngx-webstorage | Done |
 | Angular 14 Material and Font Awesome | Done |
 | Angular 15 core, CLI and libraries | Done |
-| Angular 15 Material | Next (rest of section 9) |
+| Angular 15 Material | Updated, fixing the build (section 9) |
 | Angular 16 | After that (section 10) |
 | Angular 17 to 22 | Not started |
 
@@ -217,6 +217,12 @@ pnpm ng build
 pnpm ng serve
 ```
 
+**Before building,** remove the `~` from style imports, because Angular 15 no longer accepts it. For example, `@import "~bootstrap/scss/bootstrap";` becomes `@import "bootstrap/scss/bootstrap";`. This finds any others:
+
+```bat
+findstr /s /n "@import @use url(" src\*.scss src\*.css | findstr "~"
+```
+
 Material 15 redesigned its components. The update switches your imports to `legacy-...` versions so the app keeps its current look. Angular Material 17 removes those legacy versions, so they must be replaced before then.
 
 If the app works, stop the server and commit:
@@ -272,7 +278,7 @@ Go up one major version at a time. Build and commit after each one.
 
 | Warning | Meaning |
 | --- | --- |
-| `imports '~bootstrap/scss/bootstrap' with a tilde` | Outdated syntax. Remove the `~` in `src/styles.scss` |
+| `imports '~bootstrap/scss/bootstrap' with a tilde` | Only a warning on Angular 14, but **an error on Angular 15**. Remove the `~` in `src/styles.scss` before building 15 |
 | `Replace color-adjust to print-color-adjust` | Most likely from Bootstrap's own CSS |
 | `CommonJS or AMD dependencies` (`moment`, `file-saver`) | Older module format, can make the bundle a bit bigger |
 
@@ -289,6 +295,8 @@ Go up one major version at a time. Build and commit after each one.
 | `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |
 | `Tried to write ... __ivy_ngcc_bak ... already exists` | An old-format library was converted twice, after `pnpm add` | Update the library it names. If there is no newer version, delete `node_modules` and run `pnpm install` |
 | `failed to rename staging directory` | Windows had a folder locked during install | Close VS Code, run `set RAYON_NUM_THREADS=1`, then `pnpm install` again |
+| `SassError: Can't find stylesheet to import` with `~` in the path | Angular 15 dropped the `~` syntax | Remove the `~`, see section 9 |
+| `Failed to spawn script ... Access is denied` | Windows blocked pnpm from starting the command | Try again, or run `node node_modules\@angular\cli\bin\ng.js build` |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
 The Angular 13 to 16 commands were tested on a small sample app, not on the real project.

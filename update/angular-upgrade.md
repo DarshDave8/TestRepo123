@@ -14,9 +14,11 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Update Angular Material and CDK to 13 | Done |
 | Update PrimeNG, ngx-spinner and ngx-webstorage to 13 | Done |
 | Angular 14 core, CLI, PrimeNG, ngx-spinner, ngx-webstorage | Done |
-| Angular 14 Material and Font Awesome | Build passes, check the app |
-| Angular 15 | Next (section 9) |
-| Angular 16 to 22 | Not started |
+| Angular 14 Material and Font Awesome | Done |
+| Angular 15 core, CLI and libraries | Done |
+| Angular 15 Material | Next (rest of section 9) |
+| Angular 16 | After that (section 10) |
+| Angular 17 to 22 | Not started |
 
 ## 1. Set up each new cmd window
 
@@ -224,6 +226,38 @@ git add -A
 git commit -m "Upgrade Angular Material to 15"
 ```
 
+## 10. Update to Angular 16
+
+This needs Node 18.19.1 or later (18.x). Start only when Angular 15 works, `git status` is clean and VS Code is closed. Open a new cmd window, go to the project folder and run:
+
+```bat
+set "PATH=C:\path\to\node18;%PATH%"
+set RAYON_NUM_THREADS=1
+set NG_DISABLE_VERSION_CHECK=
+node -v
+```
+
+`node -v` must show 18.19.1 or later. Then:
+
+```bat
+pnpm ng update @angular/core@16 @angular/cli@16 ngx-spinner@16 primeng@16 ngx-webstorage@12 @fortawesome/angular-fontawesome@0.13
+pnpm approve-builds --all
+git add -A
+git commit -m "Upgrade to Angular 16"
+pnpm ng update @angular/material@16 @angular/cdk@16 @angular/material-moment-adapter@16 ng2-charts@5
+pnpm ng build
+pnpm ng serve
+```
+
+Do not add `ng2-charts@5` to the first update. It needs CDK 16, so the update fails with `Incompatible peer dependencies found`.
+
+If the app works, stop the server and commit:
+
+```bat
+git add -A
+git commit -m "Upgrade Material and ng2-charts for Angular 16"
+```
+
 ## Node version for each Angular version
 
 Go up one major version at a time. Build and commit after each one.
@@ -257,4 +291,4 @@ Go up one major version at a time. Build and commit after each one.
 | `failed to rename staging directory` | Windows had a folder locked during install | Close VS Code, run `set RAYON_NUM_THREADS=1`, then `pnpm install` again |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
-The Angular 13 to 15 commands were tested on a small sample app, not on the real project.
+The Angular 13 to 16 commands were tested on a small sample app, not on the real project.

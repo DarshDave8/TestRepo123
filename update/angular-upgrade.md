@@ -223,6 +223,35 @@ pnpm ng serve
 findstr /s /n "@import @use url(" src\*.scss src\*.css | findstr "~"
 ```
 
+**Material styling broken after the update?** The ready-made themes in Material 15 (such as `prebuilt-themes/indigo-pink.css`) no longer style the `legacy-*` components, and the migration does not fix this. Check whether the app uses one:
+
+```bat
+findstr /s /n "prebuilt-themes" angular.json src\*.scss src\*.css src\*.html src\*.ts
+```
+
+If it does, create `src/material-theme.scss` (these are the `indigo-pink` colors):
+
+```scss
+@use '@angular/material' as mat;
+
+$typography: mat.define-legacy-typography-config();
+$theme: mat.define-light-theme((
+  color: (
+    primary: mat.define-palette(mat.$indigo-palette),
+    accent: mat.define-palette(mat.$pink-palette, A200, A100, A400)
+  ),
+  typography: $typography
+));
+
+@include mat.core();
+@include mat.legacy-core();
+@include mat.all-component-themes($theme);
+@include mat.all-legacy-component-themes($theme);
+@include mat.legacy-typography-hierarchy($typography);
+```
+
+Then replace each `prebuilt-themes/indigo-pink.css` line in the `styles` lists of `angular.json` with `"src/material-theme.scss"`, and restart `pnpm start`.
+
 Material 15 redesigned its components. The update switches your imports to `legacy-...` versions so the app keeps its current look. Angular Material 17 removes those legacy versions, so they must be replaced before then.
 
 If the app works, stop the server and commit:
@@ -297,6 +326,7 @@ Go up one major version at a time. Build and commit after each one.
 | `failed to rename staging directory` | Windows had a folder locked during install | Close VS Code, run `set RAYON_NUM_THREADS=1`, then `pnpm install` again |
 | `SassError: Can't find stylesheet to import` with `~` in the path | Angular 15 dropped the `~` syntax | Remove the `~`, see section 9 |
 | `Failed to spawn script ... Access is denied` | Windows blocked pnpm from starting the command | Try again, or run `node node_modules\@angular\cli\bin\ng.js build` |
+| Builds, but Material components look unstyled on 15 | Ready-made themes no longer cover `legacy-*` components | Add a legacy theme file, see section 9 |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
 The Angular 13 to 16 commands were tested on a small sample app, not on the real project.

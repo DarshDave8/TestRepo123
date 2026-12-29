@@ -153,8 +153,12 @@ The update adds `changeDetection: ChangeDetectionStrategy.Eager` to components. 
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 
 ```bat
+pnpm add -D @schematics/angular@22
 set NG_DISABLE_VERSION_CHECK=1
 node node_modules\@angular\cli\bin\ng.js update @angular/cli --migrate-only --from=21 --to=22 --allow-dirty
 node node_modules\@angular\cli\bin\ng.js update @angular/core --migrate-only --from=21 --to=22 --allow-dirty
 set NG_DISABLE_VERSION_CHECK=
+pnpm remove @schematics/angular
 ```
+
+`@schematics/angular` is only needed for a moment. Without it, pnpm projects get `Migrations for package were not found`.

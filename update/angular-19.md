@@ -114,8 +114,12 @@ Custom CSS that uses PrimeNG classes such as `.p-dropdown` may need changes. Dep
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 
 ```bat
+pnpm add -D @schematics/angular@19
 set NG_DISABLE_VERSION_CHECK=1
 node node_modules\@angular\cli\bin\ng.js update @angular/cli --migrate-only --from=18 --to=19 --allow-dirty
 node node_modules\@angular\cli\bin\ng.js update @angular/core --migrate-only --from=18 --to=19 --allow-dirty
 set NG_DISABLE_VERSION_CHECK=
+pnpm remove @schematics/angular
 ```
+
+`@schematics/angular` is only needed for a moment. Without it, pnpm projects get `Migrations for package were not found`.

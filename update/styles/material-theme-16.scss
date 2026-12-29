@@ -1,6 +1,7 @@
+// src/material-theme.scss on Angular 16 and 17, after the move to the new Material components
 @use '@angular/material' as mat;
 
-$typography: mat.define-legacy-typography-config();
+$typography: mat.define-typography-config();
 $theme: mat.define-light-theme((
   color: (
     primary: mat.define-palette(mat.$indigo-palette),
@@ -10,7 +11,5 @@ $theme: mat.define-light-theme((
 ));
 
 @include mat.core();
-@include mat.legacy-core();
 @include mat.all-component-themes($theme);
-@include mat.all-legacy-component-themes($theme);
-@include mat.legacy-typography-hierarchy($typography);
+@include mat.typography-hierarchy($typography);

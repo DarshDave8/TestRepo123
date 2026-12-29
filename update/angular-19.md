@@ -1,0 +1,121 @@
+# Update to Angular 19
+
+Start only when Angular 18 works and is committed ([angular-18.md](angular-18.md)). These steps passed on a small sample app with the same libraries, including a browser check. A real app has more screens, so check yours carefully.
+
+If `pnpm ng` works on your PC, you can write `pnpm ng` instead of `node node_modules\@angular\cli\bin\ng.js`.
+
+**What changes:** PrimeNG 19 has a new theme system, so PrimeNG screens will look different. This is the biggest visual change after Material.
+
+## 1. Set up the window
+
+Stay on Node 22.
+
+Close VS Code and any other editor, open a new cmd window and go to the project folder. Use the folder that contains the right `node.exe`:
+
+```bat
+set "PATH=C:\path\to\node22;%PATH%"
+```
+
+```bat
+set RAYON_NUM_THREADS=1
+```
+
+```bat
+node -v
+```
+
+```bat
+git status
+```
+
+`node -v` must show version 22, and `git status` must say `working tree clean`.
+
+## 2. Update Angular, Material, PrimeNG and the libraries
+
+PrimeNG has to be in the same command, because PrimeNG 17 does not accept Angular 19. Material and its date adapter are updated along with it.
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/core@19 @angular/cli@19 ngx-spinner@19 ngx-webstorage@19 @fortawesome/angular-fontawesome@1 primeng@19
+```
+
+```bat
+pnpm approve-builds --all
+```
+
+```bat
+git add -A
+git commit -m "Upgrade to Angular 19"
+```
+
+## 3. Add the new PrimeNG theme and charts version
+
+```bat
+pnpm add @primeng/themes@19 ng2-charts@8
+```
+
+**Remove the old theme files.** PrimeNG 19 no longer has the `primeng/resources` folder. Find where the app loads it:
+
+```bat
+findstr /n "primeng" angular.json
+findstr /s /n "primeng/resources" src\*.scss src\*.css src\*.html
+```
+
+Delete each `primeng/resources/...` line, in both the `build` and `test` parts of `angular.json`. Keep the `primeicons` and `primeflex` lines.
+
+**Add the new theme.** In a module-based app, these lines go in `app.module.ts`.
+
+```ts
+import { providePrimeNG } from 'primeng/config';
+import Aura from '@primeng/themes/aura';
+```
+
+Add this to `providers`:
+
+```ts
+providePrimeNG({ theme: { preset: Aura, options: { darkModeSelector: false } } }),
+```
+
+`darkModeSelector: false` keeps the app light even when the PC uses dark mode. Other themes are `lara`, `nora` and `material`: change `aura` in the import path to use one.
+
+The update also adds `standalone: false` to your components. That is expected.
+
+Compare `src/material-theme.scss` with [styles/material-theme-19.scss](styles/material-theme-19.scss).
+
+## 4. Build, check and commit
+
+```bat
+node node_modules\@angular\cli\bin\ng.js build
+```
+
+```bat
+pnpm start
+```
+
+Check the main screens. When they look right, commit:
+
+```bat
+git add -A
+git commit -m "Move PrimeNG to the new theme for Angular 19"
+```
+
+Custom CSS that uses PrimeNG classes such as `.p-dropdown` may need changes. Deprecation warnings about Sass `@import` can be left for now.
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| `failed to rename staging directory` | Close all editors, check that `RAYON_NUM_THREADS=1` is set, then run `pnpm install` again until it finishes. Do not delete `node_modules`. Then run the two commands below |
+| `Cannot find module ... ng.js` | The install did not finish. Same fix as above |
+| `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |
+| Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
+| `primeng` needs `zone.js ~0.14.0` | `primeng@19` is missing from the update command |
+| `Could not resolve primeng/resources/...` | Remove that line, see section 3 |
+
+If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
+
+```bat
+set NG_DISABLE_VERSION_CHECK=1
+node node_modules\@angular\cli\bin\ng.js update @angular/cli --migrate-only --from=18 --to=19 --allow-dirty
+node node_modules\@angular\cli\bin\ng.js update @angular/core --migrate-only --from=18 --to=19 --allow-dirty
+set NG_DISABLE_VERSION_CHECK=
+```

@@ -17,9 +17,15 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Angular 14 Material and Font Awesome | Done |
 | Angular 15 core, CLI and libraries | Done |
 | Angular 15 Material | Working, styling fixed (section 9) |
-| Angular 16 | In progress: [angular-16.md](angular-16.md) |
-| Angular 17 | After that: [angular-17.md](angular-17.md) |
-| Angular 17 to 22 | Not started |
+| Angular 16 | Done: [angular-16.md](angular-16.md) |
+| Angular 17 | In progress: [angular-17.md](angular-17.md) |
+| Angular 18 | Steps ready: [angular-18.md](angular-18.md) |
+| Angular 19 | Steps ready: [angular-19.md](angular-19.md) |
+| Angular 20 | Steps ready: [angular-20.md](angular-20.md) |
+| Angular 21 | Steps ready: [angular-21.md](angular-21.md) |
+| Angular 22 | Steps ready, needs a PrimeNG license decision: [angular-22.md](angular-22.md) |
+
+All code and style changes in one list: [code-changes.md](code-changes.md)
 
 ## 1. Set up each new cmd window
 
@@ -233,7 +239,7 @@ findstr /s /m "prebuilt-themes" src\*.scss src\*.css src\*.html src\*.ts
 
 Why a new file: the update keeps the old look by switching to `legacy-*` components, but the ready-made CSS only covers the new designs. This file builds the same theme with the legacy styles included. It takes the old theme's place in `angular.json`, so your own `styles.scss` still loads after it. The legacy lines are temporary, because Material 17 removes those components.
 
-If it does, create `src/material-theme.scss` (these are the `indigo-pink` colors). You can also copy [material-theme.scss](material-theme.scss) from this folder:
+If it does, create `src/material-theme.scss` (these are the `indigo-pink` colors). You can also copy [material-theme-15.scss](styles/material-theme-15.scss):
 
 ```scss
 @use '@angular/material' as mat;
@@ -277,8 +283,9 @@ Go up one major version at a time. Build and commit after each one.
 | --- | --- |
 | 13 to 15 | 16.20.2 |
 | 16 and 17 | 18.13 or later 18.x |
-| 18 and 19 | 18.19.1 or later 18.x, or 22.22.3 or later 22.x |
-| 20 to 22 | 22.22.3 or later 22.x |
+| 18 and 19 | 18.19.1 or later 18.x, or any 22.x |
+| 20 and 21 | 22.12 or later 22.x |
+| 22 | 22.22.3 or later 22.x, or 26 |
 
 ## Warnings you can leave for now
 

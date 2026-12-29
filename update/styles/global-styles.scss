@@ -1,0 +1,42 @@
+// Global style changes for src/styles.scss after the move to the new Material components.
+// Tested in a browser on Angular 16, 17 and 19 to 22. Put the @import lines at the top of the file.
+
+@import 'material-design-icons/iconfont/material-icons.css'; // no ~ since Angular 15
+@import "bootstrap/scss/bootstrap"; // no ~ since Angular 15
+
+$primary-color: #3f51b5;
+
+.mat-mdc-table .mat-mdc-header-row {
+    background: #C7E9FA;
+}
+
+.mat-mdc-header-cell {
+    font-size: 1rem;
+}
+
+.mat-mdc-tooltip.large-tooltip .mdc-tooltip__surface {
+    background-color: $primary-color;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.mat-mdc-dialog-container .mdc-dialog__surface {
+    border-radius: 15px !important;
+}
+
+.mat-expansion-indicator::after
+{
+    border-style: solid;
+    border-width: 0 2px 2px 0;
+    content: "";
+    display: inline-block;
+    padding: 3px;
+    transform: rotate(45deg);
+    vertical-align: middle;
+    color: white;
+}
+
+.mat-mdc-tab.mdc-tab--active .mdc-tab__text-label {
+    color: red !important;
+    opacity: 1 !important;
+}

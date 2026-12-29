@@ -1,0 +1,91 @@
+# Update to Angular 21
+
+Start only when Angular 20 works and is committed ([angular-20.md](angular-20.md)). These steps passed on a small sample app with the same libraries, including a browser check. A real app has more screens, so check yours carefully.
+
+If `pnpm ng` works on your PC, you can write `pnpm ng` instead of `node node_modules\@angular\cli\bin\ng.js`.
+
+**What changes:** no manual code changes were needed on the sample app.
+
+**Read [angular-22.md](angular-22.md) before planning the last step.** PrimeNG 21 is the last free version for most companies.
+
+## 1. Set up the window
+
+Angular 21 needs Node 22.12 or later 22.x.
+
+Close VS Code and any other editor, open a new cmd window and go to the project folder. Use the folder that contains the right `node.exe`:
+
+```bat
+set "PATH=C:\path\to\node22;%PATH%"
+```
+
+```bat
+set RAYON_NUM_THREADS=1
+```
+
+```bat
+node -v
+```
+
+```bat
+git status
+```
+
+`node -v` must show 22.12 or later, and `git status` must say `working tree clean`.
+
+## 2. Update Angular, Material, PrimeNG and the libraries
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/core@21 @angular/cli@21 ngx-spinner@21 ngx-webstorage@21 @fortawesome/angular-fontawesome@4 primeng@21
+```
+
+```bat
+pnpm approve-builds --all
+```
+
+```bat
+git add -A
+git commit -m "Upgrade to Angular 21"
+```
+
+The update can change many HTML files, because it rewrites `*ngIf` and `*ngFor` as `@if` and `@for`. It also adds `provideZoneChangeDetection()` to `src/main.ts`. Keep that line, or screens may stop refreshing.
+
+## 3. Update the PrimeNG theme and charts
+
+```bat
+pnpm add @primeuix/themes@2 ng2-charts@10
+```
+
+## 4. Build, check and commit
+
+```bat
+node node_modules\@angular\cli\bin\ng.js build
+```
+
+```bat
+pnpm start
+```
+
+Check the main screens. When they look right, commit:
+
+```bat
+git add -A
+git commit -m "Upgrade PrimeNG theme and charts for Angular 21"
+```
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| `failed to rename staging directory` | Close all editors, check that `RAYON_NUM_THREADS=1` is set, then run `pnpm install` again until it finishes. Do not delete `node_modules`. Then run the two commands below |
+| `Cannot find module ... ng.js` | The install did not finish. Same fix as above |
+| `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |
+| Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
+
+If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
+
+```bat
+set NG_DISABLE_VERSION_CHECK=1
+node node_modules\@angular\cli\bin\ng.js update @angular/cli --migrate-only --from=20 --to=21 --allow-dirty
+node node_modules\@angular\cli\bin\ng.js update @angular/core --migrate-only --from=20 --to=21 --allow-dirty
+set NG_DISABLE_VERSION_CHECK=
+```

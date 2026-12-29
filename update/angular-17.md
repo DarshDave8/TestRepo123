@@ -44,6 +44,8 @@ Then open `src/material-theme.scss`. The migration can leave the same line in tw
 @include mat.typography-hierarchy($typography);
 ```
 
+The whole file should match [styles/material-theme-16.scss](styles/material-theme-16.scss).
+
 Search the code for `TODO(mdc-migration)`. The migration leaves these notes where something needs a manual check:
 
 ```bat
@@ -144,8 +146,18 @@ git commit -m "Upgrade Material and ng2-charts for Angular 17"
 
 | Problem | What to do |
 | --- | --- |
+| `failed to rename staging directory`, or `Cannot find module ... ng.js` after it | Close all editors, set `RAYON_NUM_THREADS=1`, run `pnpm install` until it finishes, then run the commands below |
 | `ng2-charts has no exported member NgChartsModule` | Do section 5 |
 | `Cannot find module 'chart.js/dist/types/utils'` | Run `pnpm add chart.js@4` |
 | Many `is not a known element` errors at once | Usually one broken import in the module. Fix the first `app.module.ts` error, then build again |
 | `Incompatible peer dependencies found` | Run sections 3 and 4 separately. Do not use `--force` |
 | `bundle initial exceeded maximum budget` | Raise the `initial` limit under `budgets` in `angular.json` |
+
+If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
+
+```bat
+set NG_DISABLE_VERSION_CHECK=1
+node node_modules\@angular\cli\bin\ng.js update @angular/cli --migrate-only --from=16 --to=17 --allow-dirty
+node node_modules\@angular\cli\bin\ng.js update @angular/core --migrate-only --from=16 --to=17 --allow-dirty
+set NG_DISABLE_VERSION_CHECK=
+```

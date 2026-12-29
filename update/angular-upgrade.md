@@ -16,8 +16,8 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Angular 14 core, CLI, PrimeNG, ngx-spinner, ngx-webstorage | Done |
 | Angular 14 Material and Font Awesome | Done |
 | Angular 15 core, CLI and libraries | Done |
-| Angular 15 Material | Updated, fixing the build (section 9) |
-| Angular 16 | After that (section 10) |
+| Angular 15 Material | Working, styling fixed (section 9) |
+| Angular 16 | Next (section 10) |
 | Angular 17 to 22 | Not started |
 
 ## 1. Set up each new cmd window
@@ -330,6 +330,7 @@ Go up one major version at a time. Build and commit after each one.
 | `SassError: Can't find stylesheet to import` with `~` in the path | Angular 15 dropped the `~` syntax | Remove the `~`, see section 9 |
 | `Failed to spawn script ... Access is denied` | Windows blocked pnpm from starting the command | Try again, or run `node node_modules\@angular\cli\bin\ng.js build` |
 | Builds, but Material components look unstyled on 15 | Ready-made themes no longer cover `legacy-*` components | Add a legacy theme file, see section 9 |
+| `bundle initial exceeded maximum budget` | The legacy theme file makes the styles bigger | Raise the `initial` limit under `budgets` in `angular.json` |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
 The Angular 13 to 16 commands were tested on a small sample app, not on the real project.

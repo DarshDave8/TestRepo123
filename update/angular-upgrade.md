@@ -14,9 +14,8 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Update Angular Material and CDK to 13 | Done |
 | Update PrimeNG, ngx-spinner and ngx-webstorage to 13 | Done |
 | Angular 14 core, CLI, PrimeNG, ngx-spinner, ngx-webstorage | Done |
-| Angular 14 Material | Installed, migrations next (end of section 8) |
-| Angular 14 Font Awesome | Next (end of section 8) |
-| Angular 15 | After that (section 9) |
+| Angular 14 Material and Font Awesome | Build passes, check the app |
+| Angular 15 | Next (section 9) |
 | Angular 16 to 22 | Not started |
 
 ## 1. Set up each new cmd window
@@ -203,9 +202,10 @@ pnpm ng build
 
 ## 9. Update to Angular 15
 
-Stay on Node 16. Start only when Angular 14 works and `git status` is clean.
+Stay on Node 16, with `RAYON_NUM_THREADS=1` set and VS Code closed. Start only when Angular 14 works and `git status` is clean.
 
 ```bat
+set NG_DISABLE_VERSION_CHECK=
 pnpm ng update @angular/core@15 @angular/cli@15 ngx-spinner@15 primeng@15 ngx-webstorage@11 @fortawesome/angular-fontawesome@0.12
 pnpm approve-builds --all
 git add -A
@@ -233,6 +233,14 @@ Go up one major version at a time. Build and commit after each one.
 | 13 to 15 | 16.20.2 |
 | 16 to 19 | 18.19.1 or later 18.x |
 | 20 to 22 | 22.22.3 or later 22.x |
+
+## Warnings you can leave for now
+
+| Warning | Meaning |
+| --- | --- |
+| `imports '~bootstrap/scss/bootstrap' with a tilde` | Outdated syntax. Remove the `~` in `src/styles.scss` |
+| `Replace color-adjust to print-color-adjust` | Most likely from Bootstrap's own CSS |
+| `CommonJS or AMD dependencies` (`moment`, `file-saver`) | Older module format, can make the bundle a bit bigger |
 
 ## Errors seen so far
 

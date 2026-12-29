@@ -49,6 +49,12 @@ These settings last only until the window is closed. Repeat this section in ever
 pnpm ng update @angular/core@16 @angular/cli@16 ngx-spinner@16 primeng@16 ngx-webstorage@12 @fortawesome/angular-fontawesome@0.13
 ```
 
+**If it says "Access is denied":** Windows blocked pnpm from starting the command. Check that `node -v` still shows version 18 and that `git status` says `working tree clean`. Then start the same update directly with Node:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/core@16 @angular/cli@16 ngx-spinner@16 primeng@16 ngx-webstorage@12 @fortawesome/angular-fontawesome@0.13
+```
+
 This can take 10 minutes or more. If it ends without an error:
 
 ```bat
@@ -63,6 +69,12 @@ git commit -m "Upgrade to Angular 16"
 pnpm ng update @angular/material@16 @angular/cdk@16 @angular/material-moment-adapter@16 ng2-charts@5
 ```
 
+If access is denied here too:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/material@16 @angular/cdk@16 @angular/material-moment-adapter@16 ng2-charts@5
+```
+
 Do not add `ng2-charts@5` to the update in section 3. It needs CDK 16, so that update would fail with `Incompatible peer dependencies found`.
 
 ## 5. Build, check and commit
@@ -70,6 +82,13 @@ Do not add `ng2-charts@5` to the update in section 3. It needs CDK 16, so that u
 ```bat
 pnpm ng build
 pnpm start
+```
+
+If access is denied, use these instead. The second one starts the app without the extra options in your `start` script, such as a proxy file, so add those to the end if you need them:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js build
+node node_modules\@angular\cli\bin\ng.js serve
 ```
 
 Check the screens that use Material, PrimeNG, charts, icons and the loading spinner. If they work, stop the server and commit:
@@ -85,6 +104,7 @@ git commit -m "Upgrade Material and ng2-charts for Angular 16"
 | --- | --- |
 | cmd shows `More?` | The pasted command is incomplete. Press Ctrl+C and paste it again as one line |
 | `node -v` shows another version | The path in section 2 is wrong. Use the folder that contains the Node 18 `node.exe` |
+| `Access is denied` | Replace `pnpm ng` with `node node_modules\@angular\cli\bin\ng.js` |
 | `Repository is not clean` | Commit your changes, then run the update again |
 | `failed to rename staging directory` | Close VS Code, check that `RAYON_NUM_THREADS=1` is set, then run `pnpm install`. Do not delete `node_modules` |
 | `bundle initial exceeded maximum budget` | Raise the `initial` limit under `budgets` in `angular.json` |

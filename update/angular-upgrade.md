@@ -14,7 +14,8 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Update Angular Material and CDK to 13 | Done |
 | Update PrimeNG, ngx-spinner and ngx-webstorage to 13 | Done |
 | Angular 14 core, CLI, PrimeNG, ngx-spinner, ngx-webstorage | Done |
-| Angular 14 Material and Font Awesome | Next (rest of section 8) |
+| Angular 14 Material | Installed, migrations next (end of section 8) |
+| Angular 14 Font Awesome | Next (end of section 8) |
 | Angular 15 | After that (section 9) |
 | Angular 16 to 22 | Not started |
 
@@ -24,12 +25,13 @@ Use the folder that has `node.exe` directly inside it. This lasts only for the c
 
 ```bat
 set "PATH=C:\path\to\node16;%PATH%"
+set RAYON_NUM_THREADS=1
 set NG_DISABLE_VERSION_CHECK=1
 node -v
 pnpm -v
 ```
 
-`node -v` must show 16.x. The `NG_DISABLE_VERSION_CHECK` line is needed for all the Angular 13 steps (sections 4 to 7). Section 8 clears it. Without it, Angular downloads the newest CLI, which refuses to run on Node 16.
+`node -v` must show 16.x. `RAYON_NUM_THREADS=1` makes pnpm install with one thread. It is slower (a full install can take over 10 minutes), but it stopped the `failed to rename staging directory` error. The `NG_DISABLE_VERSION_CHECK` line is needed for all the Angular 13 steps (sections 4 to 7). Section 8 clears it. Without it, Angular downloads the newest CLI, which refuses to run on Node 16.
 
 ## 2. Code change: remove the Internet Explorer download code
 
@@ -138,7 +140,7 @@ git add -A
 git commit -m "Upgrade Angular Material to 13"
 ```
 
-If pnpm says `failed to rename staging directory`, Windows had a folder locked. Close VS Code, delete `node_modules` and run the command again. If it keeps failing, go back to the default layout with `pnpm config delete --location project nodeLinker`.
+If pnpm says `failed to rename staging directory`, Windows had a folder locked. Close VS Code, run `set RAYON_NUM_THREADS=1`, then run `pnpm install` again. Do not delete `node_modules`, because pnpm keeps the packages it has finished.
 
 ## 7. Update PrimeNG, ngx-spinner and ngx-webstorage to 13
 
@@ -185,6 +187,7 @@ git commit -m "Upgrade Material and Font Awesome for Angular 14"
 **If the Material update fails with `failed to rename staging directory`:** `package.json` is already updated, only the install failed. By this point no old-format libraries are left, so go back to pnpm's normal layout, reinstall, and run the skipped code changes. Close VS Code first.
 
 ```bat
+set RAYON_NUM_THREADS=1
 pnpm config delete --location project nodeLinker
 rmdir /s /q node_modules
 pnpm add @fortawesome/angular-fontawesome@0.11.1
@@ -243,7 +246,7 @@ Go up one major version at a time. Build and commit after each one.
 | `msSaveOrOpenBlob does not exist` | Internet Explorer code | Do section 2 |
 | `Type FontAwesomeModule does not have 'ɵmod' property` | Old library not converted for Angular 13 | Do section 3 |
 | `Tried to write ... __ivy_ngcc_bak ... already exists` | An old-format library was converted twice, after `pnpm add` | Update the library it names. If there is no newer version, delete `node_modules` and run `pnpm install` |
-| `failed to rename staging directory` | Windows had a folder locked during install | Close VS Code, delete `node_modules`, install again. See the end of section 8 |
+| `failed to rename staging directory` | Windows had a folder locked during install | Close VS Code, run `set RAYON_NUM_THREADS=1`, then `pnpm install` again |
 | `Incompatible peer dependencies found` | A library is too old for the new Angular | Update that library first, as in section 7 |
 
 The Angular 13 to 15 commands were tested on a small sample app, not on the real project.

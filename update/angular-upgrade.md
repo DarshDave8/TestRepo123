@@ -226,7 +226,8 @@ findstr /s /n "@import @use url(" src\*.scss src\*.css | findstr "~"
 **Material styling broken after the update?** The ready-made themes in Material 15 (such as `prebuilt-themes/indigo-pink.css`) no longer style the `legacy-*` components, and the migration does not fix this. Check whether the app uses one:
 
 ```bat
-findstr /s /n "prebuilt-themes" angular.json src\*.scss src\*.css src\*.html src\*.ts
+findstr /n "prebuilt-themes" angular.json
+findstr /s /m "prebuilt-themes" src\*.scss src\*.css src\*.html src\*.ts
 ```
 
 If it does, create `src/material-theme.scss` (these are the `indigo-pink` colors):

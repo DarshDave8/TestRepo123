@@ -230,7 +230,9 @@ findstr /n "prebuilt-themes" angular.json
 findstr /s /m "prebuilt-themes" src\*.scss src\*.css src\*.html src\*.ts
 ```
 
-If it does, create `src/material-theme.scss` (these are the `indigo-pink` colors):
+Why a new file: the update keeps the old look by switching to `legacy-*` components, but the ready-made CSS only covers the new designs. This file builds the same theme with the legacy styles included. It takes the old theme's place in `angular.json`, so your own `styles.scss` still loads after it. The legacy lines are temporary, because Material 17 removes those components.
+
+If it does, create `src/material-theme.scss` (these are the `indigo-pink` colors). You can also copy [material-theme.scss](material-theme.scss) from this folder:
 
 ```scss
 @use '@angular/material' as mat;

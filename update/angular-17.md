@@ -60,7 +60,18 @@ node node_modules\@angular\cli\bin\ng.js build
 pnpm start
 ```
 
-**The app will look different.** The new components have other sizes, spacing and class names (`mat-mdc-...`). Check every screen, especially tables, form fields, dialogs and buttons, and any custom CSS that uses `.mat-...` classes. Commit when it looks right:
+**The app will look different.** The new components have other sizes, spacing and class names (`mat-mdc-...`). Check every screen, especially tables, form fields, dialogs and buttons, and any custom CSS that uses `.mat-...` classes. These replacements were tested in a browser on Material 16 and 17:
+
+| Custom style for | Old selector | New selector |
+| --- | --- | --- |
+| Table header row color | `.mat-header-row` | `.mat-mdc-table .mat-mdc-header-row` |
+| Tooltip color | `.mat-tooltip.my-class` | `.mat-mdc-tooltip.my-class .mdc-tooltip__surface` |
+| Dialog corners | `.mat-dialog-container` | `.mat-mdc-dialog-container .mdc-dialog__surface` |
+| Active tab text | `.mat-tab-label.mat-tab-label-active` | `.mat-mdc-tab.mdc-tab--active .mdc-tab__text-label` |
+
+The migration renames some of these only partly and does not always leave a note, so check them even where there is no `TODO`.
+
+Commit when it looks right:
 
 ```bat
 git add -A

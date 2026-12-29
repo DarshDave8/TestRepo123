@@ -17,7 +17,8 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Angular 14 Material and Font Awesome | Done |
 | Angular 15 core, CLI and libraries | Done |
 | Angular 15 Material | Working, styling fixed (section 9) |
-| Angular 16 | Next (section 10) |
+| Angular 16 | In progress: [angular-16.md](angular-16.md) |
+| Angular 17 | After that: [angular-17.md](angular-17.md) |
 | Angular 17 to 22 | Not started |
 
 ## 1. Set up each new cmd window

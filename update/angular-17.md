@@ -1,0 +1,140 @@
+# Update to Angular 17
+
+Start only when Angular 16 and Material 16 work and are committed ([angular-16.md](angular-16.md)). Angular 17 works on Node 18.13 or later (18.x), so Node 18.19.0 is fine.
+
+These steps passed on a small sample app with the same libraries. A real app has more screens, so expect some styling work in section 2.
+
+If `pnpm ng` works on your PC, you can write `pnpm ng` instead of `node node_modules\@angular\cli\bin\ng.js`.
+
+## 1. Set up the window
+
+Close VS Code, open a new cmd window and go to the project folder. Use the folder that contains the Node 18 `node.exe`:
+
+```bat
+set "PATH=C:\path\to\node18;%PATH%"
+```
+
+```bat
+set RAYON_NUM_THREADS=1
+```
+
+```bat
+node -v
+```
+
+```bat
+git status
+```
+
+`node -v` must show version 18 and `git status` must say `working tree clean`.
+
+## 2. Move to the new Material components, still on Angular 16
+
+Material 17 removes the `legacy-*` components, so this has to happen first:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js generate @angular/material:mdc-migration --components all --directory src --interactive=false
+```
+
+Then open `src/material-theme.scss`. The migration can leave the same line in twice. Keep one of each, so the end of the file looks like this:
+
+```scss
+@include mat.core();
+@include mat.all-component-themes($theme);
+@include mat.typography-hierarchy($typography);
+```
+
+Search the code for `TODO(mdc-migration)`. The migration leaves these notes where something needs a manual check:
+
+```bat
+findstr /s /n "mdc-migration" src\*.ts src\*.html src\*.scss src\*.css
+```
+
+Build and run the app:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js build
+```
+
+```bat
+pnpm start
+```
+
+**The app will look different.** The new components have other sizes, spacing and class names (`mat-mdc-...`). Check every screen, especially tables, form fields, dialogs and buttons, and any custom CSS that uses `.mat-...` classes. Commit when it looks right:
+
+```bat
+git add -A
+git commit -m "Move to new Material components"
+```
+
+## 3. Update Angular and the libraries
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/core@17 @angular/cli@17 ngx-spinner@17 primeng@17 ngx-webstorage@13 @fortawesome/angular-fontawesome@0.14
+```
+
+```bat
+pnpm approve-builds --all
+git add -A
+git commit -m "Upgrade to Angular 17"
+```
+
+## 4. Update Material
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/material@17 @angular/cdk@17 @angular/material-moment-adapter@17 ng2-charts@6
+```
+
+Do not put sections 3 and 4 in one command. That fails with `Incompatible peer dependencies found`.
+
+## 5. Change the charts code
+
+`ng2-charts` 6 no longer has `NgChartsModule`, and it needs chart.js 4:
+
+```bat
+pnpm add chart.js@4
+```
+
+In each module that imports `NgChartsModule`, change the import line:
+
+```ts
+import { BaseChartDirective } from 'ng2-charts';
+```
+
+Replace `NgChartsModule` with `BaseChartDirective` in the `imports` (and `exports`) list. Then add this once, in `app.module.ts`:
+
+```ts
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
+```
+
+```ts
+providers: [
+  provideCharts(withDefaultRegisterables()),
+  // keep your existing providers here
+],
+```
+
+## 6. Build, check and commit
+
+```bat
+node node_modules\@angular\cli\bin\ng.js build
+```
+
+```bat
+pnpm start
+```
+
+```bat
+git add -A
+git commit -m "Upgrade Material and ng2-charts for Angular 17"
+```
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| `ng2-charts has no exported member NgChartsModule` | Do section 5 |
+| `Cannot find module 'chart.js/dist/types/utils'` | Run `pnpm add chart.js@4` |
+| Many `is not a known element` errors at once | Usually one broken import in the module. Fix the first `app.module.ts` error, then build again |
+| `Incompatible peer dependencies found` | Run sections 3 and 4 separately. Do not use `--force` |
+| `bundle initial exceeded maximum budget` | Raise the `initial` limit under `budgets` in `angular.json` |

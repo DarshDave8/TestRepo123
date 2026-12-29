@@ -266,7 +266,7 @@ git commit -m "Upgrade Angular Material to 15"
 
 ## 10. Update to Angular 16
 
-This needs Node 18.19.1 or later (18.x). Start only when Angular 15 works, `git status` is clean and VS Code is closed. Open a new cmd window, go to the project folder and run:
+This works on Node 18.10 or later (18.x). Start only when Angular 15 works, `git status` is clean and VS Code is closed. Open a new cmd window, go to the project folder and run:
 
 ```bat
 set "PATH=C:\path\to\node18;%PATH%"
@@ -275,7 +275,7 @@ set NG_DISABLE_VERSION_CHECK=
 node -v
 ```
 
-`node -v` must show 18.19.1 or later. Then:
+`node -v` must show 18.10 or later. Then:
 
 ```bat
 pnpm ng update @angular/core@16 @angular/cli@16 ngx-spinner@16 primeng@16 ngx-webstorage@12 @fortawesome/angular-fontawesome@0.13
@@ -303,7 +303,8 @@ Go up one major version at a time. Build and commit after each one.
 | Angular | Node |
 | --- | --- |
 | 13 to 15 | 16.20.2 |
-| 16 to 19 | 18.19.1 or later 18.x |
+| 16 and 17 | 18.13 or later 18.x |
+| 18 and 19 | 18.19.1 or later 18.x, or 22.22.3 or later 22.x |
 | 20 to 22 | 22.22.3 or later 22.x |
 
 ## Warnings you can leave for now

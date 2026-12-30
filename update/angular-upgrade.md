@@ -19,8 +19,8 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Angular 15 Material | Working, styling fixed (section 9) |
 | Angular 16 | Done: [angular-16.md](angular-16.md) |
 | Angular 17 | Done: [angular-17.md](angular-17.md) |
-| Angular 18 | In progress: [angular-18.md](angular-18.md) |
-| Angular 19 | Steps ready: [angular-19.md](angular-19.md) |
+| Angular 18 | Done: [angular-18.md](angular-18.md) |
+| Angular 19 | In progress: [angular-19.md](angular-19.md) |
 | Angular 20 | Steps ready: [angular-20.md](angular-20.md) |
 | Angular 21 | Steps ready: [angular-21.md](angular-21.md) |
 | Angular 22 | Steps ready, needs a PrimeNG license decision: [angular-22.md](angular-22.md) |

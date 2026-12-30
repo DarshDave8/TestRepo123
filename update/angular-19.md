@@ -81,7 +81,36 @@ The update also adds `standalone: false` to your components. That is expected.
 
 Compare `src/material-theme.scss` with [styles/material-theme-19.scss](styles/material-theme-19.scss).
 
-## 4. Build, check and commit
+## 4. If the update switched to the new build system
+
+The Angular 19 update can also move the project to a new, faster build system. This is optional, but easy to pick by accident. Check:
+
+```bat
+findstr /n "build-angular:" angular.json
+```
+
+If the `build` part says `build-angular:application`, do the steps below. If it says `build-angular:browser`, skip to section 5.
+
+**Change the moment imports.** The new setup does not allow calling a `* as` import, so the build stops with `TS2349: This expression is not callable`. List them:
+
+```bat
+findstr /s /n /c:"* as moment" src\*.ts
+```
+
+In VS Code, press Ctrl+Shift+H and replace `import * as moment from` with `import moment from`. Any other library that is imported with `* as` and then called like a function needs the same change.
+
+**Check the output folder.** The build now goes to a `browser` folder inside the old output folder, such as `dist/my-app/browser`. A deployment that copies `dist/my-app` would then miss `index.html`. To keep the old location, set `outputPath` in the `build` options of `angular.json`, using your own folder name:
+
+```json
+"outputPath": {
+  "base": "dist/my-app",
+  "browser": ""
+},
+```
+
+**Check the proxy paths.** Use `/api`, not `/api/*`, as in section 6 of [angular-18.md](angular-18.md). With the new dev server, a wrong path returns the app's own HTML page with status 200 instead of a 404. A backend that is not running now shows as 500 instead of 504.
+
+## 5. Build, check and commit
 
 ```bat
 node node_modules\@angular\cli\bin\ng.js build
@@ -111,6 +140,8 @@ Custom CSS that uses PrimeNG classes such as `.p-dropdown` may need changes. Dep
 | Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
 | `primeng` needs `zone.js ~0.14.0` | `primeng@19` is missing from the update command |
 | `Could not resolve primeng/resources/...` | Remove that line, see section 3 |
+| `TS2349: This expression is not callable` on `moment()` | Change the import, see section 4 |
+| API calls return an HTML page | Remove `/*` from the proxy path, see section 4 |
 
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 

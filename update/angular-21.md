@@ -72,6 +72,28 @@ git add -A
 git commit -m "Upgrade PrimeNG theme and charts for Angular 21"
 ```
 
+## 5. Clear the build warnings (optional)
+
+A build that says `Application bundle generation complete` has passed. These changes only hide known warnings, and all go in the `build` part of `angular.json`. The option names below are for the new build system (`build-angular:application`).
+
+**`Module 'moment' ... is not ESM`** and the same for `file-saver`. Add this to `options`:
+
+```json
+"allowedCommonJsDependencies": ["moment", "file-saver"],
+```
+
+**`Sass @import rules are deprecated`**. Bootstrap 5 still needs `@import`. Add this to `options`. If `stylePreprocessorOptions` is already there, add only the `sass` part to it:
+
+```json
+"stylePreprocessorOptions": {
+  "sass": { "silenceDeprecations": ["import"] }
+},
+```
+
+**`bundle initial exceeded maximum budget`**. In `configurations` > `production` > `budgets`, find the entry with `"type": "initial"` and raise `maximumWarning` to just above your app's size, such as `3mb` for a 2.4 MB app. `maximumError` must not be lower than `maximumWarning`.
+
+Build again. The warnings should be gone.
+
 ## If something goes wrong
 
 | Problem | What to do |
@@ -81,6 +103,7 @@ git commit -m "Upgrade PrimeNG theme and charts for Angular 21"
 | `Cannot find module ... ng.js` | The install did not finish. Same fix as above |
 | `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |
 | Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
+| `'container-element' is not a known element` | Replace it with `ng-container`, see section 5 of [angular-20.md](angular-20.md) |
 
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 

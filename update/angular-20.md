@@ -91,7 +91,17 @@ Change the import in the module and the tag in the HTML:
 - `p-messages` becomes one `p-message` per message.
 - `pDefer` becomes Angular's own `@defer` block.
 
-## 5. Build, check and commit
+## 5. Replace `container-element`
+
+The update can rewrite `[ngSwitch]` as `@switch`. If a template used the made-up tag `<container-element [ngSwitch]="...">`, the build now stops with `NG8001: 'container-element' is not a known element`. It only worked before because `ngSwitch` was on it. Find them:
+
+```bat
+findstr /s /n "container-element" src\*.html src\*.ts
+```
+
+Replace `<container-element>` with `<ng-container>`, and `</container-element>` with `</ng-container>`. If the tag has a `class` or `style`, use a `<div>` instead, because `ng-container` adds nothing to the page.
+
+## 6. Build, check and commit
 
 ```bat
 node node_modules\@angular\cli\bin\ng.js build
@@ -117,6 +127,7 @@ git commit -m "Rename PrimeNG components for Angular 20"
 | `Cannot find module ... ng.js` | The install did not finish. Same fix as above |
 | `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |
 | Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
+| `'container-element' is not a known element` | Do section 5 |
 | `Module not found ... "./dropdown" is not exported` | Rename that component, see section 4 |
 | `ngx-spinner@20 does not exist` | Leave `ngx-spinner` out of this update |
 

@@ -72,27 +72,9 @@ git add -A
 git commit -m "Upgrade PrimeNG theme and charts for Angular 21"
 ```
 
-## 5. Clear the build warnings (optional)
+## 5. Fix the build warnings
 
-A build that says `Application bundle generation complete` has passed. These changes only hide known warnings, and all go in the `build` part of `angular.json`. The option names below are for the new build system (`build-angular:application`).
-
-**`Module 'moment' ... is not ESM`** and the same for `file-saver`. Add this to `options`:
-
-```json
-"allowedCommonJsDependencies": ["moment", "file-saver"],
-```
-
-**`Sass @import rules are deprecated`**. Bootstrap 5 still needs `@import`. Add this to `options`. If `stylePreprocessorOptions` is already there, add only the `sass` part to it:
-
-```json
-"stylePreprocessorOptions": {
-  "sass": { "silenceDeprecations": ["import"] }
-},
-```
-
-**`bundle initial exceeded maximum budget`**. In `configurations` > `production` > `budgets`, find the entry with `"type": "initial"` and raise `maximumWarning` to just above your app's size, such as `3mb` for a 2.4 MB app. `maximumError` must not be lower than `maximumWarning`.
-
-Build again. The warnings should be gone.
+A build that says `Application bundle generation complete` has passed, even with warnings. To fix the warnings about Sass `@import`, `moment`, `file-saver` and the bundle size, follow [angular-21-warnings.md](angular-21-warnings.md).
 
 ## If something goes wrong
 

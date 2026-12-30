@@ -23,6 +23,7 @@ All commands are for Windows **cmd**. No PowerShell or admin rights needed.
 | Angular 19 | Done: [angular-19.md](angular-19.md) |
 | Angular 20 | Done: [angular-20.md](angular-20.md) |
 | Angular 21 | Build passes, final checks left: [angular-21.md](angular-21.md) |
+| Angular 21 build warnings | Steps ready: [angular-21-warnings.md](angular-21-warnings.md) |
 | Angular 22 | Steps ready, needs a PrimeNG license decision: [angular-22.md](angular-22.md) |
 
 All code and style changes in one list: [code-changes.md](code-changes.md)

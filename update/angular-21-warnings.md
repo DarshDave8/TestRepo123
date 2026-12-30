@@ -51,27 +51,55 @@ The order matters. Your own styles must come after Bootstrap to win.
 
 ## 2. Replace `file-saver`
 
-**1.** Create `src/app/utils/save-file.ts`:
+**1.** Create `src/app/utils/save-file.ts` (also here as a file: [utils/save-file.ts](utils/save-file.ts)):
 
 ```ts
-/** Downloads a Blob or a web address in the browser. Replaces the file-saver package. */
-export function saveAs(data: Blob | string, fileName = 'download'): void {
-  const isUrl = typeof data === 'string';
-  const url = isUrl ? data : URL.createObjectURL(data);
+/**
+ * Downloads a file in the browser. Replaces the file-saver package.
+ *
+ * @param data A Blob, a File, or a web address.
+ * @param fileName Name for the download. Without it, a File keeps its own name.
+ */
+export function saveAs(data: Blob | string, fileName?: string | null): void {
+  if (typeof data !== 'string') {
+    const name = fileName || (data instanceof File && data.name) || 'download';
+    const url = URL.createObjectURL(data);
+    clickLink(url, name);
+    // Give the browser time to start the download before the link is released.
+    setTimeout(() => URL.revokeObjectURL(url), 40000);
+    return;
+  }
+
+  const name = fileName || 'download';
+  if (new URL(data, document.baseURI).origin === window.location.origin) {
+    clickLink(data, name);
+    return;
+  }
+
+  // Browsers ignore the file name for other sites, so fetch the file first.
+  // If that site does not allow it, open the address in a new tab.
+  fetch(data)
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error(`Download failed: ${response.status}`);
+      }
+      return response.blob();
+    })
+    .then((blob) => saveAs(blob, name))
+    .catch(() => clickLink(data, name, true));
+}
+
+function clickLink(url: string, fileName: string, newTab = false): void {
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
   link.rel = 'noopener';
-  if (isUrl && link.origin !== window.location.origin) {
+  if (newTab) {
     link.target = '_blank';
   }
   document.body.appendChild(link);
   link.click();
   link.remove();
-  if (!isUrl) {
-    // Give the browser time to start the download before the link is released.
-    setTimeout(() => URL.revokeObjectURL(url), 40000);
-  }
 }
 ```
 
@@ -95,6 +123,7 @@ import { saveAs } from '@app/utils/save-file';
 
 - If the old import was `import * as FileSaver from 'file-saver'`, also change `FileSaver.saveAs(` to `saveAs(` in that file.
 - This function accepts a `Blob`, a `File` or a web address, like `file-saver` does.
+- If a call has a third argument, such as `{ autoBom: true }`, delete that argument. In current browsers `file-saver` 2.0.5 ignored it anyway.
 
 **5.** When nothing uses the package any more, remove it. Leave out `@types/file-saver` if it is not in your `package.json`:
 

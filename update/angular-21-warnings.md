@@ -54,17 +54,24 @@ The order matters. Your own styles must come after Bootstrap to win.
 **1.** Create `src/app/utils/save-file.ts`:
 
 ```ts
-/** Downloads a Blob in the browser. Replaces the file-saver package. */
-export function saveAs(data: Blob, fileName = 'download'): void {
-  const url = URL.createObjectURL(data);
+/** Downloads a Blob or a web address in the browser. Replaces the file-saver package. */
+export function saveAs(data: Blob | string, fileName = 'download'): void {
+  const isUrl = typeof data === 'string';
+  const url = isUrl ? data : URL.createObjectURL(data);
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;
+  link.rel = 'noopener';
+  if (isUrl && link.origin !== window.location.origin) {
+    link.target = '_blank';
+  }
   document.body.appendChild(link);
   link.click();
   link.remove();
-  // Give the browser time to start the download before the link is released.
-  setTimeout(() => URL.revokeObjectURL(url), 40000);
+  if (!isUrl) {
+    // Give the browser time to start the download before the link is released.
+    setTimeout(() => URL.revokeObjectURL(url), 40000);
+  }
 }
 ```
 
@@ -87,7 +94,7 @@ import { saveAs } from '@app/utils/save-file';
 ```
 
 - If the old import was `import * as FileSaver from 'file-saver'`, also change `FileSaver.saveAs(` to `saveAs(` in that file.
-- This function accepts a `Blob` or `File`. If a call passes a web address instead, download it as a blob first.
+- This function accepts a `Blob`, a `File` or a web address, like `file-saver` does.
 
 **5.** When nothing uses the package any more, remove it. Leave out `@types/file-saver` if it is not in your `package.json`:
 

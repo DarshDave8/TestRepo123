@@ -95,7 +95,7 @@ git commit -m "Upgrade Material, charts and storage for Angular 18"
 | Problem | What to do |
 | --- | --- |
 | `UNKNOWN: unknown error, open ... .angular\cache` | Another program is holding the build cache. Stop other builds, close editors, run `rmdir /s /q .angular` and build again. If it returns, run `node node_modules\@angular\cli\bin\ng.js cache disable` |
-| `failed to rename staging directory` | Close all editors, check that `RAYON_NUM_THREADS=1` is set, then run `pnpm install` again until it finishes. Do not delete `node_modules`. Then run the two commands below |
+| `failed to rename staging directory` | Close all editors, check that `RAYON_NUM_THREADS=1` is set, then run `pnpm install` again until it finishes. Do not delete `node_modules`. Then run the commands below |
 | `Cannot find module ... ng.js` | The install did not finish. Same fix as above |
 | `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |
 | Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
@@ -104,12 +104,9 @@ git commit -m "Upgrade Material, charts and storage for Angular 18"
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 
 ```bat
-pnpm add -D @schematics/angular@18
 set NG_DISABLE_VERSION_CHECK=1
-node node_modules\@angular\cli\bin\ng.js update @angular/cli --migrate-only --from=17 --to=18 --allow-dirty
 node node_modules\@angular\cli\bin\ng.js update @angular/core --migrate-only --from=17 --to=18 --allow-dirty
 set NG_DISABLE_VERSION_CHECK=
-pnpm remove @schematics/angular
 ```
 
-`@schematics/angular` is only needed for a moment. Without it, pnpm projects get `Migrations for package were not found`.
+The Angular CLI has no required changes in version 18, so only the `@angular/core` command is needed.

@@ -12,6 +12,7 @@ A short list of what you change by hand. The full steps are in each version's fi
 | 16, before 17 | `src/styles.scss` | New class names for table header, tooltip, dialog and active tab | [global-styles.scss](styles/global-styles.scss) |
 | 17 | modules | `NgChartsModule` becomes `BaseChartDirective` and `provideCharts` | [angular-17.md](angular-17.md) |
 | 18 | `app.module.ts` | `NgxWebstorageModule` becomes `provideNgxWebstorage` | [angular-18.md](angular-18.md) |
+| 18 | modules | `HttpClientModule` becomes `provideHttpClient`. Remove leftovers from `exports` | [angular-18.md](angular-18.md) |
 | 18 | `src/material-theme.scss` | `m2-` theme functions (automatic) | [material-theme-18.scss](styles/material-theme-18.scss) |
 | 19 | `app.module.ts`, `angular.json` | `providePrimeNG` replaces the old PrimeNG CSS files | [angular-19.md](angular-19.md) |
 | 19 | `src/material-theme.scss` | `mat.core()` is replaced (automatic) | [material-theme-19.scss](styles/material-theme-19.scss) |

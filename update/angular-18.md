@@ -71,9 +71,38 @@ provideNgxWebstorage(
 ),
 ```
 
-If your old code was `NgxWebstorageModule.forRoot({ prefix: '...' })`, move the same options into `withNgxWebstorageConfig({ prefix: '...' })`. Otherwise users lose what the app saved in their browser.
+If your old code was `NgxWebstorageModule.forRoot({ ... })`, move the same options into `withNgxWebstorageConfig`. Otherwise the app cannot find data it already saved in the browser, such as logins. For example:
 
-## 5. Build, check and commit
+```ts
+withNgxWebstorageConfig({ prefix: 'app', separator: '-' }),
+```
+
+Then delete `NgxWebstorageModule` everywhere: the import line, `imports` and `exports`.
+
+## 5. Finish the HTTP change
+
+The update replaces `HttpClientModule` with a provider, but it can leave the old name in an `exports` list. That one name breaks the whole module, and every page that uses it then shows errors too. Find what is left:
+
+```bat
+findstr /s /n "HttpClientModule" src\*.ts
+```
+
+Delete `HttpClientModule` from each `imports` and `exports` list and from the import lines. Then check that the module that had it contains this:
+
+```ts
+import { provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
+```
+
+```ts
+providers: [
+  provideHttpClient(withInterceptorsFromDi()),
+  // keep anything already here
+],
+```
+
+Keep `withInterceptorsFromDi()`. Without it, interceptors stop running, such as one that adds the login token.
+
+## 6. Build, check and commit
 
 ```bat
 node node_modules\@angular\cli\bin\ng.js build
@@ -90,6 +119,36 @@ git add -A
 git commit -m "Upgrade Material, charts and storage for Angular 18"
 ```
 
+## If the build shows many errors
+
+They are often one problem repeated many times. Save the output to a file, then show only the errors that matter.
+
+**1.** Stop the server with Ctrl+C and run a build that saves its output. It prints nothing while it runs:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js build > "%TEMP%\build.txt" 2>&1
+```
+
+**2.** Show the TypeScript errors. Fix these first:
+
+```bat
+findstr /r "TS[0-9][0-9][0-9][0-9]:" "%TEMP%\build.txt"
+```
+
+**3.** Show the errors that come from a module file:
+
+```bat
+findstr /c:".module.ts" "%TEMP%\build.txt" | findstr /i /c:"error"
+```
+
+**4.** If both print nothing, check how the build ended:
+
+```bat
+findstr /i /c:"error" /c:"Build at" "%TEMP%\build.txt"
+```
+
+A line with `Build at` and no `Error` lines means the build passed. Run `pnpm start` and test the app again.
+
 ## If something goes wrong
 
 | Problem | What to do |
@@ -100,6 +159,7 @@ git commit -m "Upgrade Material, charts and storage for Angular 18"
 | `Incompatible peer dependencies found` | Check that the command matches this page exactly. Do not use `--force` |
 | Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
 | `NgxWebstorageModule was not found in ngx-webstorage` | Do section 4 |
+| `TS2304: Cannot find name 'HttpClientModule'` | Do section 5 |
 
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 

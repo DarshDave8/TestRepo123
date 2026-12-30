@@ -1,0 +1,156 @@
+// src/styles.scss, tested on Angular 21 with Material 21.
+// Bootstrap is not imported here. It is loaded from angular.json, directly above this file.
+// The Material colors come from src/material-theme.scss.
+@import 'material-design-icons/iconfont/material-icons.css';
+
+// ---------- Colors and sizes: change the look here ----------
+$primary-color: #3f51b5;
+$accent-color: #ff4081;
+$page-bg: #f5f7fb;
+$text-color: #1f2937;
+$muted-color: #5b6472;
+$border-color: #dfe3eb;
+$table-header-bg: #e8ecf8;
+$row-hover-bg: #f6f8fd;
+$radius: 8px;
+$soft-shadow: 0 1px 3px rgba(16, 24, 40, 0.1);
+
+// ---------- Page ----------
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Roboto, 'Helvetica Neue', sans-serif;
+  color: $text-color;
+  background-color: $page-bg;
+}
+
+// ---------- Helper classes used in the templates ----------
+.primary-bg {
+  background-color: $primary-color;
+}
+
+.primary-color {
+  color: $primary-color;
+}
+
+.accent-bg {
+  background-color: $accent-color;
+}
+
+.accent-color {
+  color: $accent-color;
+}
+
+.fs-dot-9 {
+  font-size: 0.9rem;
+}
+
+.fs-dot-8 {
+  font-size: 0.8rem;
+}
+
+.fs-dot-6 {
+  font-size: 0.6rem;
+}
+
+// ---------- Cards and panels ----------
+.mat-mdc-card.mat-mdc-card,
+.mat-expansion-panel.mat-expansion-panel.mat-expansion-panel {
+  border-radius: $radius;
+  box-shadow: $soft-shadow;
+}
+
+// White arrow on colored panel headers
+.primary-bg .mat-expansion-indicator.mat-expansion-indicator::after,
+.accent-bg .mat-expansion-indicator.mat-expansion-indicator::after {
+  color: #fff;
+}
+
+// ---------- Buttons ----------
+.mat-mdc-button-base.mat-mdc-button-base {
+  letter-spacing: normal;
+}
+
+// ---------- Material tables ----------
+.mat-mdc-table .mat-mdc-header-row.mat-mdc-header-row {
+  background-color: $table-header-bg;
+}
+
+.mat-mdc-table .mat-mdc-header-cell.mat-mdc-header-cell {
+  color: $text-color;
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  border-bottom-color: $border-color;
+}
+
+.mat-mdc-table .mat-mdc-cell.mat-mdc-cell {
+  letter-spacing: normal;
+  border-bottom-color: $border-color;
+}
+
+.mat-mdc-table .mat-mdc-row:hover {
+  background-color: $row-hover-bg;
+}
+
+// ---------- Plain tables ----------
+.table > tbody > tr > td {
+  vertical-align: middle;
+}
+
+// ---------- Inputs placed directly in a plain table cell ----------
+td > input.mat-mdc-input-element {
+  max-width: 100%;
+  padding: 6px 10px;
+  color: $text-color;
+  background-color: #fff;
+  border: 1px solid #8a94a6;
+  border-radius: 6px;
+
+  &:focus {
+    border-color: $primary-color;
+    outline: 2px solid rgba($primary-color, 0.25);
+  }
+
+  &:disabled {
+    color: $muted-color;
+    background-color: #eef0f4;
+    border-color: $border-color;
+  }
+}
+
+// ---------- Tabs ----------
+.mat-mdc-tab .mdc-tab__text-label.mdc-tab__text-label {
+  letter-spacing: normal;
+}
+
+.mat-mdc-tab.mdc-tab--active .mdc-tab__text-label.mdc-tab__text-label {
+  color: $primary-color;
+  font-weight: 600;
+}
+
+// ---------- Dialogs ----------
+.mat-mdc-dialog-container .mdc-dialog__surface.mdc-dialog__surface {
+  border-radius: 12px;
+}
+
+.mat-mdc-dialog-container .mat-mdc-dialog-content.mat-mdc-dialog-content {
+  color: $text-color;
+  letter-spacing: normal;
+}
+
+.mat-mdc-dialog-container .mat-mdc-dialog-actions.mat-mdc-dialog-actions {
+  padding: 8px 24px 20px;
+}
+
+// ---------- Tooltips ----------
+.mat-mdc-tooltip.large-tooltip .mdc-tooltip__surface {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  background-color: $primary-color;
+}

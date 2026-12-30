@@ -15,6 +15,8 @@ If `pnpm ng` works on your PC, you can write `pnpm ng` instead of `node node_mod
 
 Without a key, the app shows a red "Invalid PrimeUI License" box on the page. Full terms: <https://primeui.dev/licenses>
 
+**First check how much PrimeNG the app uses:** follow [find-primeng.md](find-primeng.md). If it is only a component or two, replacing them is usually the simplest choice.
+
 | Choice | Result |
 | --- | --- |
 | **Stay on Angular 21** (safest until this is decided) | Free, and every library supports the others |
@@ -62,6 +64,27 @@ git commit -m "Remove tslint, codelyzer and protractor"
 ```
 
 ## 3. Update Angular
+
+### If you removed PrimeNG
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/core@22 @angular/cli@22 ngx-webstorage@22 @fortawesome/angular-fontawesome@5
+```
+
+```bat
+pnpm add ng2-charts@12 ngx-spinner@22
+```
+
+```bat
+git add -A
+git commit -m "Upgrade to Angular 22"
+```
+
+Then update Material too, which PrimeNG 21 would have blocked:
+
+```bat
+node node_modules\@angular\cli\bin\ng.js update @angular/material@22 @angular/cdk@22 @angular/material-moment-adapter@22
+```
 
 ### Option A: keep PrimeNG 21
 

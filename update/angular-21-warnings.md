@@ -2,7 +2,7 @@
 
 Start only when Angular 21 builds and is committed ([angular-21.md](angular-21.md)). This page fixes the cause of each warning. It does not hide warnings or raise the size limit.
 
-With the fixes below, the sample app built with no warnings. Downloads, dates and the date picker were also checked in a browser.
+With the fixes in sections 1 to 4, the sample app built with no warnings. Downloads, dates and the date picker were also checked in a browser.
 
 | Warning | Fix | Size of the change |
 | --- | --- | --- |
@@ -10,6 +10,7 @@ With the fixes below, the sample app built with no warnings. Downloads, dates an
 | `Module 'file-saver' ... is not ESM` | Replace it with a small function of your own | Small, one line in each file that uses it |
 | `Module 'moment' ... is not ESM` | Use the modern build that `moment` already contains | Small, no app code changes in most apps |
 | `bundle initial exceeded maximum budget` | Find what fills the first bundle, then remove or delay it | Depends on your app |
+| Browser console: `using the disabled attribute with a reactive form directive` | Set it in the form instead of the HTML | One change per field, and check what is sent when saving |
 
 Do one section at a time. Build after each one, and commit when it works:
 
@@ -165,7 +166,7 @@ It lists the largest packages in the first bundle. Delete `bundle-size.js` after
 
 | In the list | What to do | Saved on the sample |
 | --- | --- | --- |
-| `primeng`, `@primeuix/...` | Remove PrimeNG if the app uses only one or two of its components. This also avoids the license question in [angular-22.md](angular-22.md) | About 170 kB for the theme setup alone |
+| `primeng`, `@primeuix/...` | Remove PrimeNG if the app uses only one or two of its components, see [find-primeng.md](find-primeng.md). This also avoids the license question in [angular-22.md](angular-22.md) | About 170 kB for the theme setup alone |
 | `chart.js` | Register only the chart types you use, see below | About 50 kB |
 | `primeflex (css)` | Remove it if the app does not need its classes. Some class names, such as `mt-4`, exist in Bootstrap too with a different size, so check the spacing on your screens | About 360 kB, the size of its CSS file |
 | `your code: ...` | Load that part only when its page opens, with `loadChildren` in the routes. Its module must then not be imported in `app.module.ts` | Depends on your app |
@@ -187,9 +188,49 @@ provideCharts({
 
 Add `LineController`, `LineElement` and `PointElement` for line charts, `PieController` and `ArcElement` for pie charts, and `DoughnutController` and `ArcElement` for doughnut charts. If one is missing, the chart stays empty and the browser console says that it `is not a registered` controller, element or scale.
 
-## 5. Check and commit
+## 5. `disabled` on a form field (browser console)
 
-The build should end with `Application bundle generation complete` and no `WARNING` lines. Then check downloads, date pickers, charts and the general layout, and commit:
+The browser console shows: `It looks like you're using the disabled attribute with a reactive form directive`.
+
+**This one can be a real bug, not only a message.** Since Angular 15, the form decides whether its fields are disabled, and it can override `disabled` in the HTML. In the sample app, fields with `disabled` or `[disabled]="true"` in the HTML were **editable** when the page opened. Check that fields which should be locked really are.
+
+**1. Find the fields.** In VS Code, press Ctrl+Shift+F, turn on the `.*` (regex) button, set "files to include" to `*.html`, and search for:
+
+```
+<[a-z-]+(?=(?:[^>]|\n)*?formControl)(?:[^>]|\n)*?\bdisabled\b
+```
+
+This finds only form fields. Buttons with `[disabled]` are fine and need no change.
+
+**2. Delete `disabled` or `[disabled]="..."` from the HTML tag,** and choose the matching fix:
+
+| Case | Fix in the `.ts` file |
+| --- | --- |
+| Always disabled | `name: new FormControl({ value: '', disabled: true }, Validators.required)` |
+| Always disabled, with `FormBuilder` | `name: [{ value: '', disabled: true }, Validators.required]` |
+| Depends on a condition | Call `disable()` or `enable()` where the condition changes, see below |
+| A text box that is only for reading | Use `[readonly]="true"` in the HTML instead. Its value is still sent |
+
+```ts
+const field = this.form.get('name');
+if (locked) {
+  field?.disable();
+} else {
+  field?.enable();
+}
+```
+
+**3. Check what is sent to the backend.** A field disabled in the `.ts` file is left out of `form.value`, and its validators do not run. If the backend needs that field, use `form.getRawValue()`, which includes disabled fields:
+
+```ts
+const data = this.form.getRawValue();
+```
+
+Test each form you change: open it, check the locked fields, save it, and look at the request in the Network tab.
+
+## 6. Check and commit
+
+The build should end with `Application bundle generation complete` and no `WARNING` lines. Then check downloads, date pickers, charts, forms and the general layout, and commit:
 
 ```bat
 git add -A

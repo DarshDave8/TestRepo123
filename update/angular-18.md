@@ -110,3 +110,11 @@ set NG_DISABLE_VERSION_CHECK=
 ```
 
 The Angular CLI has no required changes in version 18, so only the `@angular/core` command is needed.
+
+If the Material update in section 3 fails in the same way, finish `pnpm install` and then run:
+
+```bat
+set NG_DISABLE_VERSION_CHECK=1
+node node_modules\@angular\cli\bin\ng.js update @angular/material --migrate-only --from=17 --to=18 --allow-dirty
+set NG_DISABLE_VERSION_CHECK=
+```

@@ -102,7 +102,25 @@ providers: [
 
 Keep `withInterceptorsFromDi()`. Without it, interceptors stop running, such as one that adds the login token.
 
-## 6. Build, check and commit
+## 6. Fix wildcard paths in the proxy config
+
+Do this if `pnpm start` uses a proxy file (often `proxy.conf.json`). Angular 18 uses a newer dev server that no longer treats `/api/*` as "everything under `/api`". It now matches one level only, so `/api/account` works but `/api/banner/messages` returns 404.
+
+Remove the `/*` from the end of each path:
+
+```json
+"/api": {
+```
+
+not:
+
+```json
+"/api/*": {
+```
+
+Restart `pnpm start` after the change. If the file has several paths, check each one.
+
+## 7. Build, check and commit
 
 ```bat
 node node_modules\@angular\cli\bin\ng.js build
@@ -160,6 +178,8 @@ A line with `Build at` and no `Error` lines means the build passed. Run `pnpm st
 | Many `is not a known element` errors at once | Usually one broken import in a module. Fix the first `.module.ts` error, then build again |
 | `NgxWebstorageModule was not found in ngx-webstorage` | Do section 4 |
 | `TS2304: Cannot find name 'HttpClientModule'` | Do section 5 |
+| Some API calls return 404 in the app but work when called directly | Do section 6 |
+| An API call returns 504 and the server window shows `ECONNREFUSED` | Nothing is running at the address in the proxy config. Start that service |
 
 If the install failed after `package.json` was already updated, finish `pnpm install` and then run the code changes the update missed:
 
